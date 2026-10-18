@@ -4,7 +4,10 @@ import hashlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-NAMES = ("task", "fluids", "containers", "vehicles", "host", "ui")
+NAMES = ("task", "fluids", "containers", "vehicles", "host", "host_followup", "host_operations", "host_vehicle_restore",
+         "host_building", "host_inventory", "host_weight", "host_fishing", "observations", "actions", "operations",
+         "vehicle_extra", "corpses", "context", "building", "inventory", "needs", "fishing", "reload",
+         "weight", "ui_followup", "ui")
 
 
 def bundle():

@@ -9,6 +9,7 @@ public final class PzsaJavaFunction implements JavaFunction {
 
     public PzsaJavaFunction(long functionId) {
         this.functionId = functionId;
+        CompatibilityApi.install(zombie.Lua.LuaManager.env);
     }
 
     @Override

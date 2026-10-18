@@ -24,7 +24,7 @@ final class CharacterCreation {
             if (!result.isSuccess()) throw new IllegalStateException(result.getErrorString());
             if (action.equals("skill")) CreationSkills.set(payload, result.getSecond(), result.getThird());
             if (action.equals("skills_clear")) CreationSkills.clear();
-            return String.valueOf(result.getFirst()) + CreationSkills.catalogue();
+            return CreationSession.row() + String.valueOf(result.getFirst()) + CreationSkills.catalogue();
         } catch (IOException error) { throw new IllegalStateException("无法读取角色创建脚本", error); }
     }
 }

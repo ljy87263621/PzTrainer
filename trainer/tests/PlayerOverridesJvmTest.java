@@ -61,6 +61,8 @@ public final class PlayerOverridesJvmTest {
         var carry = Class.forName("pztrainer.player.CarryOverrides");
         if (!carry.getMethod("scale", int.class, float.class).invoke(null, 8, 10f).equals(80)) throw new AssertionError("Carry helper failed");
         IsoPlayer player = (IsoPlayer)allocate(IsoPlayer.class);
+        var traits=zombie.characters.IsoGameCharacter.class.getDeclaredField("characterTraits");traits.setAccessible(true);
+        traits.set(player,new zombie.characters.traits.CharacterTraits());
         player.cheats = new zombie.characters.PlayerCheats();
         IsoPlayer.numPlayers = 1; IsoPlayer.players[0] = player;
         player.setHealth(100); player.setMaxWeight(8);
@@ -76,6 +78,21 @@ public final class PlayerOverridesJvmTest {
         if (player.getMaxWeight() != 8 || inventory.getEffectiveCapacity(player) == Integer.MAX_VALUE)
             throw new AssertionError("Carry disable did not restore getters");
         IsoPlayer.setInstance(player);
+        // Exercise the new registry through the production transformed getter, with native carry off.
+        var world=(zombie.iso.IsoWorld)allocate(zombie.iso.IsoWorld.class);
+        world.currentCell=(zombie.iso.IsoCell)allocate(zombie.iso.IsoCell.class);zombie.iso.IsoWorld.instance=world;
+        zombie.Lua.LuaManager.env=se.krka.kahlua.j2se.J2SEPlatform.getInstance().newTable();
+        var capacity=Class.forName("pztrainer.player.ContainerCapacities");
+        var ticketType=Class.forName("pztrainer.player.ContainerCapacities$Ticket");
+        capacity.getMethod("markInitialized").invoke(null);
+        Object owner=new Object();Object ticket=capacity.getMethod("open",IsoPlayer.class,Object.class).invoke(null,player,owner);
+        ItemContainer bag=new ItemContainer();bag.setCapacity(30);
+        if (!capacity.getMethod("configure",ticketType,ItemContainer.class,double.class,int.class).invoke(null,ticket,bag,2d,100).equals(true)
+            || bag.getEffectiveCapacity(player)!=60 || inventory.getEffectiveCapacity(player)==Integer.MAX_VALUE)
+            throw new AssertionError("Target capacity did not use transformed getter independently of native carry");
+        capacity.getMethod("close",ticketType).invoke(null,ticket);
+        if (bag.getEffectiveCapacity(player)!=30) throw new AssertionError("Target capacity disable failed");
+        System.out.println("Target container capacity through production transformed getter and independent disable passed.");
         GameClient.client = true; GameClient.connection = (UdpConnection)allocate(UdpConnection.class);
         GameClient.instance.connected = true;
         if (GameClient.connection.isFullyConnected()) throw new AssertionError("Expected unset server-side connection flag");

@@ -1,6 +1,12 @@
 #include <winres.h>
 #include "resource.h"
 
-IDR_PZSA_LUA_BRIDGE RCDATA "resources\\pztrainer-lua-bridge.jar"
+#ifndef PZSA_LUA_BRIDGE_JAR
+#define PZSA_LUA_BRIDGE_JAR "resources\\pztrainer-lua-bridge.jar"
+#endif
+#ifndef PZSA_PLAYER_OVERRIDES_JAR
+#define PZSA_PLAYER_OVERRIDES_JAR "resources\\pztrainer-player-overrides.jar"
+#endif
+IDR_PZSA_LUA_BRIDGE RCDATA PZSA_LUA_BRIDGE_JAR
 IDR_PZSA_BRAND_ICON RCDATA "resources\\pz_brand_icon.png"
-IDR_PZSA_PLAYER_OVERRIDES RCDATA "resources\\pztrainer-player-overrides.jar"
+IDR_PZSA_PLAYER_OVERRIDES RCDATA PZSA_PLAYER_OVERRIDES_JAR

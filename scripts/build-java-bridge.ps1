@@ -1,6 +1,7 @@
 param(
     [string]$GameRoot = $env:PZ_GAME_ROOT,
-    [string]$JdkRoot = $env:PZ_JDK_ROOT
+    [string]$JdkRoot = $env:PZ_JDK_ROOT,
+    [string]$OutputDirectory
 )
 $ErrorActionPreference = 'Stop'
 if (-not $GameRoot) { throw 'Set PZ_GAME_ROOT or pass -GameRoot.' }
@@ -20,11 +21,13 @@ $sources = @(Get-ChildItem -LiteralPath $sourceRoot -Recurse -Filter '*.java' | 
 & $javac -encoding UTF-8 --release 25 -classpath $gameJar -d $buildRoot @sources
 if ($LASTEXITCODE -ne 0) { throw 'Java bridge compilation failed.' }
 Copy-Item -LiteralPath (Join-Path $sourceRoot 'pztrainer\extensions\character_creation.lua') -Destination (Join-Path $buildRoot 'pztrainer\extensions\character_creation.lua')
-$output = Join-Path $repoRoot 'trainer\src\runtime\resources\pztrainer-lua-bridge.jar'
+if (-not $OutputDirectory) { $OutputDirectory=Join-Path $repoRoot 'trainer\src\runtime\resources' }
+New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
+$output = Join-Path $OutputDirectory 'pztrainer-lua-bridge.jar'
 & $jar --create --file $output -C $buildRoot pztrainer/extensions -C $buildRoot pztrainer/lua -C $buildRoot pztrainer/items
 if ($LASTEXITCODE -ne 0) { throw 'Java bridge packaging failed.' }
 Write-Output "Embedded bridge rebuilt: $output"
-$playerOutput = Join-Path $repoRoot 'trainer\src\runtime\resources\pztrainer-player-overrides.jar'
+$playerOutput = Join-Path $OutputDirectory 'pztrainer-player-overrides.jar'
 & $jar --create --file $playerOutput -C $buildRoot pztrainer/player
 if ($LASTEXITCODE -ne 0) { throw 'Player overrides packaging failed.' }
 Write-Output "Embedded player overrides rebuilt: $playerOutput"

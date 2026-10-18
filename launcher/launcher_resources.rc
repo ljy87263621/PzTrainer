@@ -1,5 +1,8 @@
 #include "resource.h"
 
-IDR_PZTRAINER_DLL RCDATA "..\\bin\\x64\\Release\\pztrainer.dll"
+#ifndef PZTRAINER_EMBEDDED_DLL
+#define PZTRAINER_EMBEDDED_DLL "..\\bin\\x64\\Release\\pztrainer.dll"
+#endif
+IDR_PZTRAINER_DLL RCDATA PZTRAINER_EMBEDDED_DLL
 IDI_PZTRAINER_APP ICON "assets\\PZicon.ico"
 IDR_PZTRAINER_LOGO_PNG RCDATA "assets\\PZicon.png"

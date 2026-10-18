@@ -255,6 +255,13 @@ if selected("Host") then
     local ev=Modules.task.new(h);ev:tick();local vm=Modules.vehicles.new(h,ev);vm:refresh()
     check(reads<=400,"vehicle refresh membership checks have linear scan cost")
     loaded={};eq(#vm:markers(),0,"fresh marker membership rejects unloaded targets")
+    local setVehicle={getId=function() return 201 end,isRemovedFromWorld=function() return false end,
+        getX=function() return 1 end,getY=function() return 1 end,getZ=function() return 0 end}
+    cell.getVehicles=function() return {iterator=function()
+        local available=true;return {hasNext=function() return available end,next=function() available=false;return setVehicle end}
+    end} end
+    eq(#h:vehicleCandidates(),1,"actual game vehicle Set is iterated without list indexing")
+    check(h:vehicleValid(setVehicle,201),"set-backed vehicle identity validated before write")
     online=false;local distributionCleared=false;local filled=false
     local distribution={clear=function() distributionCleared=true end}
     local roomDef={getProceduralSpawnedContainer=function() return distribution end}
@@ -284,6 +291,7 @@ if selected("Host") then
 end
 if selected("UI") then
     check(Modules.ui~=nil,"Lua user interface must provide explicit actions")
+    check(Modules.ui_followup~=nil,"follow-up domain panels are included in the standalone module set")
     function require() end
     UIFont={Small=1,Medium=2}
     getTextManager=function() return {MeasureStringX=function(self,font,s) return #s*6 end} end
@@ -300,17 +308,26 @@ if selected("UI") then
     function base:getIsVisible() return self.visible end
     function base:setWantMouseEvents(v) self.consumes=v end
     function base:bringToTop() end
+    function base:addChild(child) self.children=self.children or {};self.children[#self.children+1]=child end
+    function base:getText() return self.text or '' end
+    function base:setText(s) self.text=s end
+    function base:drawTextureScaledAspect() end
     function base:drawRect() end
     function base:drawRectBorder() end
     function base:drawText() end
     function base:getMouseX() return -1 end
     function base:getMouseY() return -1 end
     ISPanel=setmetatable(base,{__index={}});base.__index=base
+    ISTextEntryBox=base
     local h=fixture();local e=Modules.task.new(h);e:tick()
     function h:refreshProjection() end
+    function h:needRouteAllowed() return true end
+    h.s.player.getZ=function() return 0 end
+    function h:nativeAmmoEnabled() return false end
+    function h:fishingReady() return false end
     local toggles={fluids=true,vehicle=false,containers=false}
     local categories={}
-    for _,name in ipairs({"fluids","vehicle","containers"}) do
+    for _,name in ipairs({"fluids","vehicle","containers","building","corpses","inventory","observations","fishing","maintenance","vehicle_extra"}) do
         local captured=name;categories[name]={toggle=function() return toggles[captured] end}
     end
     local app={host=h,engine=e,categories=categories}
@@ -320,15 +337,67 @@ if selected("UI") then
     app.vehicles={rows={},refresh=function(self) return self.rows end,target=function() return nil end,
         markers=function() return {} end,pick=function() return true end,setAuto=function() end}
     app.containers={submit=function() error("destructive action must not auto-run") end}
+    app.building={rows=function() return {} end,close=function() end}
+    app.inventory={items={},containers={},close=function() end}
+    app.observations={snapshot=function() return {} end}
+    app.fishing={rows={},records={}}
+    app.needs={enabled={},enable=function(self,k,v) self.enabled[k]=v end,close=function(self) self.enabled={} end}
+    app.actions={enabled=false,setEnabled=function(self,v) self.enabled=v;return true end,close=function(self) self.enabled=false end}
+    app.context={enabled=false,setEnabled=function(self,v) self.enabled=v end,close=function(self) self.enabled=false end}
+    app.corpses={};app.vehicle_extra={};app.reload={}
+    app.weight={enabled=false,rows=function() return {} end,disable=function(self) self.enabled=false end}
+    app.available={context=true,fishing=true}
     local ui=Modules.ui.new(app);ui:update()
     local p=ui.panels.fluids;check(p.visible,"Lua category opens domain panel")
     ui.panels.containers.armed=true;ui:update();check(not ui.panels.containers.armed,"hidden destructive panel releases confirmation")
     p:render();eq(h.writes,0,"restored visibility and rendering never run operations")
+    check(ui.panels.building and ui.panels.maintenance and ui.panels.inventory,"all follow-up domain panels are constructed")
+    for _,panel in pairs(ui.panels) do panel:render() end
+    eq(h.writes,0,"all follow-up panels render without submitting restored operations")
+    toggles.building=true;ui:update()
+    check(ui.panels.building.visible and not p.visible,"opening another domain selects one visible panel")
+    ui:activate('fluids');ui:update();check(p.visible and not ui.panels.building.visible,"explicit tab switch reaches previously open panel")
+    app.needs:enable('hunger',true);app.actions:setEnabled(true);app.context:setEnabled(true)
+    ui:activate('maintenance');ui:update();ui:activate('fluids');ui:update()
+    check(app.needs.enabled.hunger and app.actions.enabled and app.context.enabled,"hiding a panel preserves explicitly enabled session maintenance")
+    e.epoch=e.epoch+1;ui:update()
+    check(not app.needs.enabled.hunger and not app.actions.enabled and not app.context.enabled,"session change clears runtime maintenance intent")
     local function click(label)
         p:render()
         for _,hit in ipairs(p.hits) do if hit.label==label then return p:onMouseDown(hit.x+1,hit.y+1) end end
         error("UI action not found: "..label)
     end
+    local fluidPanel=p;local transferred
+    local actorFloor=0;app.engine.session.player.getZ=function() return actorFloor end
+    app.engine.session.ready=false;h.corpseFloorBounds=function() error('unready cell must not be queried by renderer') end
+    p=ui.panels.corpses;check(pcall(p.render,p),'corpse panel tolerates an actor with an unready cell')
+    app.engine.session.ready=true;h.corpseFloorBounds=nil
+    local clearedFloor
+    app.corpses.submit=function(self,mode,radius,floor,epoch,armed) clearedFloor=floor;return 22 end
+    p=ui.panels.corpses;click('楼层 +');click('确认尸体清理风险');click('清理所选楼层尸体')
+    eq(clearedFloor,1,'corpse UI explicitly selects a loaded floor instead of silently using actor floor')
+    click('确认尸体清理风险');actorFloor=1;p:render()
+    check(not p.armed,'actor floor change invalidates destructive confirmation even with explicit target floor')
+    p=fluidPanel
+    app.inventory.items={{token='i1',label='测试物品'}};app.inventory.containers={{token='c1',label='测试背包'}}
+    app.inventory.transfer=function(self,tokens,destination,epoch) transferred={tokens=tokens,destination=destination,epoch=epoch};return 20 end
+    p=ui.panels.inventory;click('测试物品');click('目标：请选择目标容器');click('转移所选 1')
+    check(transferred and transferred.tokens[1]=='i1' and transferred.destination=='c1' and transferred.epoch==e.epoch,
+        'inventory UI submits only explicit selection and destination with current epoch')
+    local configured
+    app.fishing.rows={{token='f1',label='鱼种样本'}};app.fishing.records.f1={min=10,max=100}
+    app.fishing.rows[1].min=10;app.fishing.rows[1].max=100
+    app.fishing.submit=function(self,token,minimum,maximum,epoch) configured={token,minimum,maximum,epoch};return 21 end
+    p=ui.panels.fishing;click('鱼种样本');p:render()
+    local canFish=false;for _,hit in ipairs(p.hits) do if hit.label=='提交本次钓鱼配置' then canFish=true end end
+    check(not canFish,'fishing UI refuses submission without an active rod and bobber')
+    h.fishingReady=function() return true end;click('下限 +');click('提交本次钓鱼配置')
+    check(configured and configured[1]=='f1' and configured[2]>10 and configured[3]==100 and configured[4]==e.epoch,
+        'fishing UI submits explicit species and selected size bounds')
+    p=ui.panels.maintenance;h.nativeAmmoEnabled=function() return true end;p:render()
+    local canReload=false;for _,hit in ipairs(p.hits) do if hit.label=='原版快速装填一次' then canReload=true end end
+    check(not canReload,'native ammo mode disables one-shot reload UI')
+    h.nativeAmmoEnabled=function() return false end;p=fluidPanel
     click("刷新容器");p:render()
     click("瓶  1.00 / 2.00");click("补满所选")
     eq(h.writes,0,"button queues operation, does not write during UI event")
@@ -353,7 +422,8 @@ if selected("UI") then
     check(betaBundle~=nil,"standalone bundle must be generated from tested modules")
     local events={}
     Events={}
-    for _,key in ipairs({"OnTick","OnPostUIDraw","OnKeyPressed","OnConnected","OnDisconnect","OnGameStart"}) do
+    for _,key in ipairs({"OnTick","OnPostUIDraw","OnKeyPressed","OnConnected","OnDisconnect","OnGameStart",
+        "OnFillInventoryObjectContextMenu","OnFillWorldObjectContextMenu","OnFishingActionMPUpdate"}) do
         local name=key;events[name]={};Events[name]={
             Add=function(fn) table.insert(events[name],fn) end,
             Remove=function(fn) for i=#events[name],1,-1 do if events[name][i]==fn then table.remove(events[name],i) end end end}
@@ -366,9 +436,23 @@ if selected("UI") then
     local cleanup=betaBundle();check(type(cleanup)=="function","loader receives Lua cleanup function")
     for name,list in pairs(events) do eq(#list,1,"one script-owned "..name.." handler") end
     events.OnTick[1]()
+    local cell={};local world={};local now=100;local mapReads=0
+    local actor={isDead=function() return false end,isLocalPlayer=function() return true end,getCell=function() return cell end}
+    getPlayer=function() return actor end;getCell=function() return cell end;getWorld=function() return world end
+    getTimestampMs=function() return now end
+    PZSA_COMPAT=function(operation) if operation=='clock' then return now end;mapReads=mapReads+1;error('read adapter unavailable') end
+    events.OnTick[1]();now=200;events.OnTick[1]();now=700;events.OnTick[1]()
+    eq(mapReads,2,"observation failures are isolated and reads are throttled to 500ms: "..tostring(allocated[#allocated].message))
+    PZSA_COMPAT=nil
     local faults=0;getTimestampMs=function() faults=faults+1;error("simulated event failure") end
     events.OnTick[1]();events.OnTick[1]();eq(faults,1,"faulted event handler stops rather than failing each frame")
     cleanup();cleanup()
     for name,list in pairs(events) do eq(#list,0,"unload removes only script-owned "..name.." handler") end
+    local missing=Events.OnFillWorldObjectContextMenu;Events.OnFillWorldObjectContextMenu=nil
+    getTimestampMs=function() return 1 end
+    local partialCleanup=betaBundle()
+    eq(#events.OnFillInventoryObjectContextMenu,0,"context feature requires both original event surfaces")
+    eq(#events.OnFishingActionMPUpdate,1,"unrelated available fishing event still installs")
+    partialCleanup();Events.OnFillWorldObjectContextMenu=missing
 end
 return "Lua Beta "..suite.." checks passed: "..checks

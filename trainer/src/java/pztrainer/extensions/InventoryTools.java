@@ -51,7 +51,7 @@ final class InventoryTools {
             for (var part : player.getBodyDamage().getBodyParts()) {
                 if (part.getStiffness() != 0) { part.setStiffness(0); changed = true; }
             }
-            if (changed && GameClient.client) GameClient.sendPlayerDamage(player);
+            if (changed && GameClient.client) NetworkTools.send(PacketType.PlayerDamage,player);
         }
     }
 

@@ -42,6 +42,11 @@ function M.new(host)
             if terminal[self.phase] then return false end
             assert(terminal[phase],"invalid terminal task phase")
             self.phase=phase;self.evidence=evidence or "NONE";self.reason=reason or "";self.step=nil
+            local cleanup=self.onFinish;self.onFinish=nil
+            if cleanup then
+                local ok,err=pcall(cleanup,phase)
+                if not ok then self.failed=self.failed+1;self.detail=string.sub(tostring(err),1,512) end
+            end
             e:bump();return true
         end
         self.active=t;self:bump();return t.id

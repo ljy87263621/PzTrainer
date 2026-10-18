@@ -35,10 +35,11 @@ public final class CarryOverrides {
     public static int rootCapacity(int original, ItemContainer inventory) {
         IsoPlayer player = target;
         return requested && player != null && player.isLocalPlayer() && !player.isDead()
-            && inventory == player.getInventory() ? Integer.MAX_VALUE : original;
+            && inventory == player.getInventory() ? Integer.MAX_VALUE : ContainerCapacities.effectiveCapacity(original, inventory);
     }
 
     public static int configure(boolean enabled, float factor) {
+        ContainerCapacities.markInitialized();
         requested = enabled;
         multiplier = Float.isFinite(factor) ? Math.clamp(factor, 1, 100) : 1.85f;
         if (!MainThread.isRunning()) { target = null; state = 0; message = "等待游戏主线程"; return state; }
@@ -73,7 +74,7 @@ public final class CarryOverrides {
             int weight = player.getMaxWeight();
             long now = System.nanoTime();
             if (online && ((requested && (weight != lastWeight || now >= nextSync)) || (active && !requested))) {
-                GameClient.sendPlayerDamage(player);
+                zombie.network.packets.INetworkPacket.send(zombie.network.PacketTypes.PacketType.PlayerDamage,player);
                 lastWeight = weight; nextSync = now + 1_000_000_000L;
             }
             active = requested;

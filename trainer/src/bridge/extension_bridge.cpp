@@ -1,4 +1,5 @@
 #include "bridge/extension_bridge.hpp"
+#include "bridge/creation_ticket.hpp"
 
 #include <Windows.h>
 #include <algorithm>
@@ -136,7 +137,15 @@ bool QueueExtensionCommand(const char* action, const std::string& payload, int r
     JNIEnv* env = GetCurrentJniEnvironment();
     if (env == nullptr || g_runtime == nullptr) { g_status = "扩展桥接尚未就绪"; return false; }
     jstring name = ToJava(env, action);
-    jstring value = ToJava(env, payload);
+    std::string encoded=payload;
+    const std::string operation=action;
+    if (operation.rfind("creator_",0)==0 && operation!="creator_refresh") {
+        const auto session=std::find_if(g_creation.begin(),g_creation.end(),[](const CreationOption& row) { return row.kind=="session"; });
+        if (session==g_creation.end() || !BuildCreationTicket(session->key,payload,encoded)) {
+            env->DeleteLocalRef(name);g_status="创建接口缺少会话身份，请刷新创建界面";return false;
+        }
+    }
+    jstring value = ToJava(env, encoded);
     bool accepted = false;
     if (!ClearException(env) && name && value) {
         accepted = env->CallStaticBooleanMethod(g_runtime, g_command,

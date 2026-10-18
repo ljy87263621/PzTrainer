@@ -2,8 +2,25 @@
 local M={}
 local function finite(n) return type(n)=="number" and n==n and math.abs(n)<math.huge end
 local function contains(list,value)
-    for i=0,math.min(list:size(),8192)-1 do if list:get(i)==value then return true end end
+    if list.get then
+        for i=0,math.min(list:size(),8192)-1 do if list:get(i)==value then return true end end
+    else
+        local iterator=list:iterator();local visited=0
+        while iterator:hasNext() and visited<8192 do
+            visited=visited+1;if iterator:next()==value then return true end
+        end
+    end
     return false
+end
+local function values(collection,maximum)
+    local result={}
+    if collection.get then
+        for i=0,math.min(collection:size(),maximum)-1 do result[#result+1]=collection:get(i) end
+    else
+        local iterator=collection:iterator()
+        while iterator:hasNext() and #result<maximum do result[#result+1]=iterator:next() end
+    end
+    return result
 end
 function M.new()
     local h={connectionToken={},disconnected=false,fluidCache={}}
@@ -12,10 +29,12 @@ function M.new()
         local p=getPlayer();local cell=getCell();local online=isClient()==true
         local ready=p~=nil and not p:isDead() and p:isLocalPlayer() and cell~=nil and p:getCell()==cell
             and not (isServer and isServer()) and not (online and self.disconnected)
-        return {player=p,world=getWorld(),cell=cell,connection=self.connectionToken,
+        local connection=self.connectionToken
+        if online and PZSA_COMPAT then connection=PZSA_COMPAT('connection');ready=ready and connection~=nil end
+        return {player=p,world=getWorld(),cell=cell,connection=connection,
             environment=_G,ready=ready,online=online}
     end
-    function h:now() return getTimestampMs() end
+    function h:now() return PZSA_COMPAT and PZSA_COMPAT('clock') or getTimestampMs() end
     function h:permission(feature)
         local s=self:session()
         if not s.ready then return false,"SESSION_NOT_READY" end
@@ -30,6 +49,7 @@ function M.new()
         return true
     end
     function h:owned(item)
+        if not item then return false end
         local p=getPlayer()
         if not p then return false end
         local root=p:getInventory();local current=item:getContainer();local seen={}
@@ -191,8 +211,7 @@ function M.new()
     function h:vehicleMembership()
         local s=self:session();local set={}
         if s.ready then
-            local all=s.cell:getVehicles()
-            for i=0,math.min(all:size(),8192)-1 do set[all:get(i)]=true end
+            for _,v in ipairs(values(s.cell:getVehicles(),8192)) do set[v]=true end
         end
         return set
     end
@@ -205,9 +224,9 @@ function M.new()
     end
     function h:vehicleCandidates()
         local s=self:session();if not s.ready then return {} end
-        local all=s.cell:getVehicles();local result={};local membership=self:vehicleMembership()
-        for i=0,math.min(all:size(),4096)-1 do
-            local v=all:get(i)
+        local all=values(s.cell:getVehicles(),4096);local result={};local membership={}
+        for _,v in ipairs(all) do membership[v]=true end
+        for _,v in ipairs(all) do
             if self:vehicleValid(v,v:getId(),membership) then result[#result+1]=v;if #result>=256 then break end end
         end
         return result

@@ -31,8 +31,12 @@
     <VmProtectLibraryPath Condition="'$(EnableVmProtectMarkers)'=='true'">$(VmProtectRoot)\Lib\Windows;</VmProtectLibraryPath>
     <VmProtectDefines Condition="'$(EnableVmProtectMarkers)'=='true'">PZ_ENABLE_VMP_MARKERS;</VmProtectDefines>
     <VmProtectLibraries Condition="'$(EnableVmProtectMarkers)'=='true'">VMProtectSDK64.lib;</VmProtectLibraries>
+    <EmbeddedTrainerResourcePath Condition="'$(EmbeddedTrainerDllPath)'!=''">$([System.String]::Copy('$(EmbeddedTrainerDllPath)').Replace('\','/'))</EmbeddedTrainerResourcePath>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ResourceCompile Condition="'$(EmbeddedTrainerDllPath)'!=''">
+      <PreprocessorDefinitions>PZTRAINER_EMBEDDED_DLL=\"$(EmbeddedTrainerResourcePath)\";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ResourceCompile>
     <ClCompile>
       <WarningLevel>Level4</WarningLevel>
       <SDLCheck>true</SDLCheck>

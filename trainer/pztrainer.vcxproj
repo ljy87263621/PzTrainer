@@ -32,8 +32,12 @@
     <VmProtectLibraries Condition="'$(EnableVmProtectMarkers)'=='true'">VMProtectSDK64.lib;</VmProtectLibraries>
     <VmProtectIncludePath Condition="'$(EnableVmProtectMarkers)'=='true'">$(VmProtectRoot)\Include\C;</VmProtectIncludePath>
     <VmProtectLibraryPath Condition="'$(EnableVmProtectMarkers)'=='true'">$(VmProtectRoot)\Lib\Windows;</VmProtectLibraryPath>
+    <EmbeddedBridgeResourceDirectory Condition="'$(EmbeddedBridgeDirectory)'!=''">$([System.String]::Copy('$(EmbeddedBridgeDirectory)').Replace('\','/'))</EmbeddedBridgeResourceDirectory>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ResourceCompile Condition="'$(EmbeddedBridgeDirectory)'!=''">
+      <PreprocessorDefinitions>PZSA_LUA_BRIDGE_JAR=\"$(EmbeddedBridgeResourceDirectory)/pztrainer-lua-bridge.jar\";PZSA_PLAYER_OVERRIDES_JAR=\"$(EmbeddedBridgeResourceDirectory)/pztrainer-player-overrides.jar\";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ResourceCompile>
     <ClCompile>
       <WarningLevel>Level4</WarningLevel>
       <FunctionLevelLinking>true</FunctionLevelLinking>

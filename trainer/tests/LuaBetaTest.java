@@ -14,9 +14,12 @@ public final class LuaBetaTest {
         var thread = new KahluaThread(platform, env);
         thread.debugOwnerThread = Thread.currentThread();
         KahluaTable modules = platform.newTable();
-        for (String name : new String[]{"task", "fluids", "containers", "vehicles", "host", "ui"}) {
+        String[] names = args.length > 4 ? args[4].split(",") : new String[]{"task", "fluids", "containers", "vehicles", "host",
+            "host_followup", "host_operations", "host_vehicle_restore", "host_building", "host_inventory", "host_weight", "host_fishing", "observations", "actions", "operations",
+            "vehicle_extra", "corpses", "context", "building", "inventory", "needs", "fishing", "reload", "weight", "ui_followup", "ui"};
+        for (String name : names) {
             Path file = Path.of(args[0], name + ".lua");
-            if (!Files.exists(file)) continue;
+            if (!Files.exists(file)) throw new AssertionError("Missing declared module: " + name);
             Object[] value = thread.pcall(LuaCompiler.loadis(
                 new Utf8ByteReader(Files.readString(file)), name, env), new Object[0]);
             if (!Boolean.TRUE.equals(value[0]) || value.length < 2)
