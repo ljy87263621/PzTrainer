@@ -14,7 +14,7 @@ try {
     AssertExit 'Lua bundle'
     & $wrapper msbuild trainer/pztrainer.vcxproj /p:Configuration=Release /p:Platform=x64 "/p:OutDir=$native\" "/p:IntDir=$(Join-Path $output 'obj')\" "/p:EmbeddedBridgeDirectory=$jars" /v:minimal /nologo
     AssertExit 'Trainer build'
-    & $wrapper msbuild pztrainer_launcher.vcxproj /p:Configuration=Release /p:Platform=x64 /p:BuildProjectReferences=false "/p:OutDir=$launcher\" "/p:IntDir=$(Join-Path $output 'launcher-obj')\" "/p:EmbeddedTrainerDllPath=$(Join-Path $native 'pztrainer.dll')" /v:minimal /nologo
+    & $wrapper msbuild pztrainer_launcher.vcxproj /p:Configuration=Release /p:Platform=x64 /p:BuildProjectReferences=false /p:CompatibilityTestBuild=true "/p:OutDir=$launcher\" "/p:IntDir=$(Join-Path $output 'launcher-obj')\" "/p:EmbeddedTrainerDllPath=$(Join-Path $native 'pztrainer.dll')" /v:minimal /nologo
     AssertExit 'Launcher build'
     Copy-Item -LiteralPath trainer/lua/examples/pienz_beta.lua -Destination (Join-Path $output 'pienz_beta.lua')
     Copy-Item -LiteralPath docs/PIENZ_COMPATIBILITY.md -Destination (Join-Path $output 'README.md')

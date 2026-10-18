@@ -30,6 +30,7 @@
     <VmProtectIncludePath Condition="'$(EnableVmProtectMarkers)'=='true'">$(VmProtectRoot)\Include\C;</VmProtectIncludePath>
     <VmProtectLibraryPath Condition="'$(EnableVmProtectMarkers)'=='true'">$(VmProtectRoot)\Lib\Windows;</VmProtectLibraryPath>
     <VmProtectDefines Condition="'$(EnableVmProtectMarkers)'=='true'">PZ_ENABLE_VMP_MARKERS;</VmProtectDefines>
+    <CompatibilityTestDefines Condition="'$(CompatibilityTestBuild)'=='true'">PZ_COMPAT_TEST_BUILD;</CompatibilityTestDefines>
     <VmProtectLibraries Condition="'$(EnableVmProtectMarkers)'=='true'">VMProtectSDK64.lib;</VmProtectLibraries>
     <EmbeddedTrainerResourcePath Condition="'$(EmbeddedTrainerDllPath)'!=''">$([System.String]::Copy('$(EmbeddedTrainerDllPath)').Replace('\','/'))</EmbeddedTrainerResourcePath>
   </PropertyGroup>
@@ -40,7 +41,7 @@
     <ClCompile>
       <WarningLevel>Level4</WarningLevel>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>$(VmProtectDefines)WIN32_LEAN_AND_MEAN;NOMINMAX;NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>$(CompatibilityTestDefines)$(VmProtectDefines)WIN32_LEAN_AND_MEAN;NOMINMAX;NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp17</LanguageStandard>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>

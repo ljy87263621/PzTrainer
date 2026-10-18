@@ -52,37 +52,47 @@ inline Language DetectSystemLanguage() {
     return Language::English;
 }
 
+inline constexpr LocalizedText CompatibilityLabel(LocalizedText text, std::wstring_view version) {
+#ifdef PZ_COMPAT_TEST_BUILD
+    text.branch_value = L"Beta";
+    text.note_launcher = version;
+#else
+    (void)version;
+#endif
+    return text;
+}
+
 inline const LocalizedText& TextFor(Language language) {
-    static constexpr LocalizedText english{
+    static constexpr LocalizedText english = CompatibilityLabel({
         L"Branch:", L"Stable", L"Target:", L"Menu:", L"Current version",
         L"- Release version 1.0.1 Hotfix1", L"– Local game process detection",
         L"– Automatic game launch", L"– Real-time launch status",
         L"– Feature menu hotkey: Insert", L"Load", L"The game will be launched automatically",
         L"Injection successful", L"Back", L"About",
         L"This software is completely free.\nIf you paid for it, you were scammed.",
-        L"Language"};
-    static constexpr LocalizedText chinese{
+        L"Language"}, L"- PienZ compatibility test");
+    static constexpr LocalizedText chinese = CompatibilityLabel({
         L"分支：", L"稳定版", L"目标：", L"菜单：", L"当前版本",
         L"- 发布版本 1.0.1 Hotfix1", L"– 本地游戏进程检测", L"– 自动启动游戏", L"– 启动状态实时反馈",
         L"– 功能菜单快捷键：Insert", L"加载", L"游戏将自动启动", L"注入成功", L"返回", L"关于",
         L"此软件完全免费。\n如果你是购买的，说明你被骗了。",
-        L"语言"};
-    static constexpr LocalizedText russian{
+        L"语言"}, L"- PienZ 兼容测试");
+    static constexpr LocalizedText russian = CompatibilityLabel({
         L"Ветка:", L"Стабильная", L"Цель:", L"Меню:", L"Текущая версия",
         L"- Версия релиза 1.0.1 Hotfix1", L"– Поиск локального процесса игры",
         L"– Автоматический запуск игры", L"– Статус запуска в реальном времени",
         L"– Горячая клавиша меню: Insert", L"Загрузить", L"Игра будет запущена автоматически",
         L"Инъекция выполнена", L"Назад", L"О программе",
         L"Это программное обеспечение полностью бесплатно.\nЕсли вы заплатили за него, вас обманули.",
-        L"Язык"};
-    static constexpr LocalizedText german{
+        L"Язык"}, L"- PienZ compatibility test");
+    static constexpr LocalizedText german = CompatibilityLabel({
         L"Zweig:", L"Stable", L"Ziel:", L"Menü:", L"Aktuelle Version",
         L"- Release-Version 1.0.1 Hotfix1", L"– Lokale Spielprozesserkennung",
         L"– Automatischer Spielstart", L"– Startstatus in Echtzeit",
         L"– Menü-Hotkey: Insert", L"Laden", L"Das Spiel wird automatisch gestartet",
         L"Injection erfolgreich", L"Zurück", L"Info",
         L"Diese Software ist vollständig kostenlos.\nWenn Sie dafür bezahlt haben, wurden Sie betrogen.",
-        L"Sprache"};
+        L"Sprache"}, L"- PienZ compatibility test");
 
     switch (language) {
     case Language::Chinese: return chinese;
