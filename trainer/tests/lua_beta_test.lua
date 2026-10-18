@@ -295,7 +295,8 @@ if selected("UI") then
     function require() end
     UIFont={Small=1,Medium=2}
     getTextManager=function() return {MeasureStringX=function(self,font,s) return #s*6 end} end
-    getCore=function() return {getScreenWidth=function() return 1280 end,getScreenHeight=function() return 900 end} end
+    getCore=function() return {getScreenWidth=function() return 1280 end,getScreenHeight=function() return 900 end,
+        getZoom=function() return 1 end} end
     local base={}
     function base:derive() local v={};setmetatable(v,{__index=self});v.__index=v;return v end
     function base:new(x,y,w,h) return setmetatable({x=x,y=y,width=w,height=h,visible=false},self) end
@@ -428,13 +429,40 @@ if selected("UI") then
             Add=function(fn) table.insert(events[name],fn) end,
             Remove=function(fn) for i=#events[name],1,-1 do if events[name][i]==fn then table.remove(events[name],i) end end end}
     end
+    local registeredCategories={}
     PZSA={world={viewpoint_status=function() return {active=false} end,to_screen=function() return {} end},
         ui={icon=function() return {line=function() end,rect=function() end} end,
-        category=function() return {toggle=function(self,label,default) return default end} end}}
+        category=function(name)
+            local category={name=name,calls=0,value=false}
+            function category:toggle(label,default) self.calls=self.calls+1;return self.value end
+            registeredCategories[#registeredCategories+1]=category;return category
+        end}}
     getPlayer=function() return nil end;getCell=function() return nil end;getWorld=function() return nil end
     isClient=function() return false end;isServer=function() return false end;getTimestampMs=function() return 1 end
+    local firstPanel=#allocated+1
     local cleanup=betaBundle();check(type(cleanup)=="function","loader receives Lua cleanup function")
     for name,list in pairs(events) do eq(#list,1,"one script-owned "..name.." handler") end
+    eq(#registeredCategories,11,"all extension categories are created at load time")
+    for _,category in ipairs(registeredCategories) do
+        eq(category.calls,1,"main-menu category registers its control before any game tick: "..category.name)
+    end
+    local clockReads=0;getTimestampMs=function() clockReads=clockReads+1;return 1 end
+    local menuPanels={}
+    for i=firstPanel,#allocated do menuPanels[#menuPanels+1]=allocated[i] end
+    for i,category in ipairs(registeredCategories) do
+        local beforeDraw=clockReads
+        category.value=true;events.OnPostUIDraw[1]()
+        eq(clockReads,beforeDraw,"UI draw does not execute timed gameplay work: "..category.name)
+        for j,panel in ipairs(menuPanels) do
+            eq(panel.visible,i==j,"UI draw alone synchronizes the selected main-menu panel: "..panel.kind)
+        end
+        local panel=menuPanels[i];local rendered,reason=pcall(panel.render,panel)
+        check(rendered,"main-menu panel renders without a local player: "..panel.kind.." "..tostring(reason))
+        beforeDraw=clockReads
+        category.value=false;events.OnPostUIDraw[1]()
+        eq(clockReads,beforeDraw,"closing a panel does not execute timed gameplay work: "..category.name)
+        check(not panel.visible,"UI draw closes the panel without a game tick: "..panel.kind)
+    end
     events.OnTick[1]()
     local cell={};local world={};local now=100;local mapReads=0
     local actor={isDead=function() return false end,isLocalPlayer=function() return true end,getCell=function() return cell end}
@@ -454,5 +482,11 @@ if selected("UI") then
     eq(#events.OnFillInventoryObjectContextMenu,0,"context feature requires both original event surfaces")
     eq(#events.OnFishingActionMPUpdate,1,"unrelated available fishing event still installs")
     partialCleanup();Events.OnFillWorldObjectContextMenu=missing
+    local createCategory=PZSA.ui.category;local beforeFailedLoad=#allocated
+    PZSA.ui.category=function() return {toggle=function() error('simulated control registration failure') end} end
+    check(not pcall(betaBundle),'initial control registration failure is reported to the loader')
+    for i=beforeFailedLoad+1,#allocated do check(not allocated[i].added,'failed initial registration removes its Lua panel') end
+    for name,list in pairs(events) do eq(#list,0,'failed initial registration leaves no '..name..' handler') end
+    PZSA.ui.category=createCategory
 end
 return "Lua Beta "..suite.." checks passed: "..checks

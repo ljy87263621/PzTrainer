@@ -68,7 +68,9 @@ bindings.OnTick=guarded(function()
     app.needs:update()
     app.weight:tick()
 end)
-bindings.OnPostUIDraw=guarded(function() app.ui:drawMarkers() end)
+-- Main menu and paused UI frames may run without OnTick. Register/read native
+-- controls here too; gameplay tasks and maintenance remain in OnTick.
+bindings.OnPostUIDraw=guarded(function() app.ui:update();app.ui:drawMarkers() end)
 bindings.OnKeyPressed=guarded(function(key) if key==1 then app.ui:cancelPick() end end)
 bindings.OnConnected=guarded(function() app.host:invalidate(true);app.engine:observe() end)
 bindings.OnDisconnect=guarded(function() app.host:invalidate(false);app.engine:observe();app.ui:cancelPick();app.ui:resetIntent() end)
@@ -82,6 +84,10 @@ if app.available.fishing then
     names[#names+1]='OnFishingActionMPUpdate'
     bindings.OnFishingActionMPUpdate=guarded(function(data) app.host:fishingUpdate(data) end)
 end
-local ok,err=pcall(function() for _,name in ipairs(names) do Events[name].Add(bindings[name]) end end)
+local ok,err=pcall(function()
+    -- Categories must already contain controls when the loader returns.
+    app.ui:update()
+    for _,name in ipairs(names) do Events[name].Add(bindings[name]) end
+end)
 if not ok then cleanup();error(err) end
 return cleanup
