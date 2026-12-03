@@ -19,6 +19,7 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <fstream>
 #include <mutex>
 #include <string>
 #include <string_view>
@@ -45,6 +46,21 @@ constexpr float kStartupSpinnerFadeBegin = 1.80f;
 constexpr float kStartupExpandBegin = 2.05f;
 constexpr float kStartupMainBegin = 2.50f;
 constexpr float kStartupEnd = 2.82f;
+
+void WriteLauncherLog(std::wstring_view message) {
+    wchar_t module_path[MAX_PATH]{};
+    const DWORD length = GetModuleFileNameW(nullptr, module_path, ARRAYSIZE(module_path));
+    std::filesystem::path log_path = length == 0
+        ? std::filesystem::path(L"pztrainer_launcher.log")
+        : std::filesystem::path(module_path).parent_path() / L"pztrainer_launcher.log";
+    std::wofstream log(log_path, std::ios::app);
+    if (log) {
+        log << message << L"\n";
+    }
+    std::wstring debug_message(message);
+    debug_message.push_back(L'\n');
+    OutputDebugStringW(debug_message.c_str());
+}
 
 enum class HitTarget {
     None,
@@ -593,6 +609,8 @@ private:
         displayed_load_progress_ = 0.03f;
         load_started_ = std::chrono::steady_clock::now();
         worker_state_.store(WorkerState::Running);
+        WriteLauncherLog(L"StartLoading: game=" + game_directory_.wstring() +
+            L" dll=" + dll_path_.wstring());
         worker_ = std::thread([this] {
             LaunchResult result = LaunchAndInject(game_directory_, dll_path_);
             const auto elapsed = std::chrono::steady_clock::now() - load_started_;
@@ -604,6 +622,10 @@ private:
                 std::lock_guard<std::mutex> lock(result_mutex_);
                 result_message_ = result.message;
             }
+            WriteLauncherLog(std::wstring(L"LaunchAndInject result: success=") +
+                (result.success ? L"true" : L"false") +
+                L" launched_game=" + (result.launched_game ? L"true" : L"false") +
+                L" message=" + result.message);
             worker_state_.store(result.success ? WorkerState::Success : WorkerState::Error);
         });
     }
@@ -1026,7 +1048,7 @@ private:
         FillRect(D2D1::RectF(0.0f, 114.0f, kDesignWidth, 115.0f), WithAlpha(theme::Border, progress));
 
         DrawLabelValue(text.branch, text.branch_value, 50.0f, 142.0f, progress);
-        DrawLabelValue(text.target, L"Build 42.20", 50.0f, 174.0f, progress);
+        DrawLabelValue(text.target, L"Build 42.22.2", 50.0f, 174.0f, progress);
         DrawLabelValue(text.menu, L"Insert", 50.0f, 206.0f, progress);
 
         DrawText(

@@ -11,7 +11,8 @@ namespace pztrainer::bridge {
 namespace {
 constexpr const char* kClasses[]{"zombie/characters/IsoGameCharacter", "zombie/inventory/ItemContainer",
     "zombie/network/packets/connection/ConnectPacket", "zombie/network/packets/connection/ConnectedPacket",
-    "zombie/network/packets/ExtraInfoPacket"};
+    "zombie/network/packets/ExtraInfoPacket", "zombie/network/GameClient",
+    "zombie/core/raknet/VoiceManager"};
 jvmtiEnv* g_tool = nullptr;
 jclass g_transformer = nullptr;
 jmethodID g_transform = nullptr;
@@ -23,8 +24,8 @@ void JNICALL Transform(jvmtiEnv* tool, JNIEnv* env, jclass type, jobject, const 
     jobject, jint size, const unsigned char* bytes, jint* new_size, unsigned char** new_bytes) {
     if (!type || !name || !g_transformer) return;
     int index = 0;
-    while (index < 5 && std::strcmp(name, kClasses[index]) != 0) ++index;
-    if (index == 5 || env->PushLocalFrame(8) != JNI_OK) return;
+    while (index < 7 && std::strcmp(name, kClasses[index]) != 0) ++index;
+    if (index == 7 || env->PushLocalFrame(8) != JNI_OK) return;
     jbyteArray input = env->NewByteArray(size);
     if (input) env->SetByteArrayRegion(input, 0, size, reinterpret_cast<const jbyte*>(bytes));
     auto output = input && !env->ExceptionCheck() ? static_cast<jbyteArray>(
@@ -76,16 +77,16 @@ bool Initialize(JNIEnv* env, std::string& error) {
     jvmtiEventCallbacks callbacks{}; callbacks.ClassFileLoadHook = Transform;
     if (g_tool->SetEventCallbacks(&callbacks, sizeof(callbacks)) != JVMTI_ERROR_NONE
         || g_tool->SetEventNotificationMode(JVMTI_ENABLE, JVMTI_EVENT_CLASS_FILE_LOAD_HOOK, nullptr) != JVMTI_ERROR_NONE) return false;
-    jclass classes[5]{};
+    jclass classes[7]{};
     bool loaded = true;
-    for (int i = 0; i < 5; ++i) {
+    for (int i = 0; i < 7; ++i) {
         std::string name(kClasses[i]);
         for (char& c : name) if (c == '/') c = '.';
         classes[i] = LoadEmbeddedJavaClass(env, name.c_str(), error);
         loaded = loaded && classes[i] != nullptr;
     }
     g_transformed.store(0);
-    g_ready = loaded && g_tool->RetransformClasses(5, classes) == JVMTI_ERROR_NONE && g_transformed.load() == 31;
+    g_ready = loaded && g_tool->RetransformClasses(7, classes) == JVMTI_ERROR_NONE && g_transformed.load() == 127;
     for (jclass type : classes) if (type) env->DeleteLocalRef(type);
     g_tool->SetEventNotificationMode(JVMTI_DISABLE, JVMTI_EVENT_CLASS_FILE_LOAD_HOOK, nullptr);
     if (!g_ready) error = "当前游戏版本的玩家接口校验失败";

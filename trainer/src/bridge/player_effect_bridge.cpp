@@ -31,12 +31,15 @@ struct Bindings {
     jclass packet_type = nullptr;
     jclass network_packet = nullptr;
     jclass sync_player_stats_packet = nullptr;
+    jfieldID game_client_instance = nullptr;
+    jmethodID send_changed_player_stats = nullptr;
     jclass integer = nullptr;
     jclass object = nullptr;
     jfieldID client_flag = nullptr;
     jfieldID server_flag = nullptr;
     jfieldID ordered_stats = nullptr;
     jfieldID can_modify_body_stats = nullptr;
+    jfieldID can_see_players_stats = nullptr;
     jfieldID game_client_connection = nullptr;
     jfieldID connection_is_coop_host = nullptr;
     jfieldID sync_player_stats = nullptr;
@@ -87,7 +90,9 @@ std::vector<InternalEntry> g_internal_entries;
 std::chrono::steady_clock::time_point g_next_refresh{};
 bool g_client_role_capability = false;
 bool g_connection_role_capability = false;
+bool g_connection_can_see_players_stats = false;
 bool g_coop_host = false;
+bool g_change_player_stats_available = false;
 
 bool ClearException(JNIEnv* env) {
     if (!env->ExceptionCheck()) return false;
@@ -191,12 +196,19 @@ bool Initialize(JNIEnv* env) {
         g_bindings.character_stat, "ORDERED_STATS", "[Lzombie/characters/CharacterStat;");
     g_bindings.can_modify_body_stats = env->GetStaticFieldID(
         g_bindings.capability, "CanModifyBodyStats", "Lzombie/characters/Capability;");
+    g_bindings.can_see_players_stats = env->GetStaticFieldID(
+        g_bindings.capability, "CanSeePlayersStats", "Lzombie/characters/Capability;");
     g_bindings.game_client_connection = env->GetStaticFieldID(
         g_bindings.game_client, "connection", "Lzombie/core/raknet/UdpConnection;");
     g_bindings.connection_is_coop_host = env->GetFieldID(
         g_bindings.udp_connection, "isCoopHost", "Z");
     g_bindings.sync_player_stats = env->GetStaticFieldID(
         g_bindings.packet_type, "SyncPlayerStats", "Lzombie/network/PacketTypes$PacketType;");
+    g_bindings.game_client_instance = env->GetStaticFieldID(
+        g_bindings.game_client, "instance", "Lzombie/network/GameClient;");
+    g_bindings.send_changed_player_stats = env->GetMethodID(
+        g_bindings.game_client, "sendChangedPlayerStats",
+        "(Lzombie/characters/IsoPlayer;)V");
     g_bindings.get_player = env->GetStaticMethodID(
         g_bindings.iso_player, "getInstance", "()Lzombie/characters/IsoPlayer;");
     g_bindings.get_stats = env->GetMethodID(
@@ -265,9 +277,12 @@ bool Initialize(JNIEnv* env) {
         g_bindings.client_flag != nullptr && g_bindings.server_flag != nullptr &&
         g_bindings.ordered_stats != nullptr &&
         g_bindings.can_modify_body_stats != nullptr &&
+        g_bindings.can_see_players_stats != nullptr &&
         g_bindings.game_client_connection != nullptr &&
         g_bindings.connection_is_coop_host != nullptr &&
         g_bindings.sync_player_stats != nullptr &&
+        g_bindings.game_client_instance != nullptr &&
+        g_bindings.send_changed_player_stats != nullptr &&
         g_bindings.get_player != nullptr && g_bindings.get_stats != nullptr &&
         g_bindings.player_get_role != nullptr &&
         g_bindings.connection_get_role != nullptr &&
@@ -287,8 +302,8 @@ PlayerEffectSessionMode DetectSessionMode(JNIEnv* env) {
     const bool server = env->GetStaticBooleanField(
         g_bindings.game_server, g_bindings.server_flag) == JNI_TRUE;
     // A listen-server host runs both the client and server sides in one JVM.
-    // The client side owns the UI and submits SyncPlayerStats; the server flag
-    // must not classify that session as a dedicated server before this branch.
+    // The client side owns the UI and submits the selected vanilla stats route;
+    // the server flag must not classify that session as a dedicated server.
     if (client) return PlayerEffectSessionMode::MultiplayerClient;
     if (server) return PlayerEffectSessionMode::DedicatedServer;
     return PlayerEffectSessionMode::Local;
@@ -404,14 +419,18 @@ bool HasServerStatSyncCapability(JNIEnv* env, jobject player) {
     if (g_status.session_mode != PlayerEffectSessionMode::MultiplayerClient) {
         g_client_role_capability = false;
         g_connection_role_capability = false;
+        g_connection_can_see_players_stats = false;
         g_coop_host = false;
         return false;
     }
     g_client_role_capability = false;
     g_connection_role_capability = false;
+    g_connection_can_see_players_stats = false;
     g_coop_host = false;
     jobject capability = env->GetStaticObjectField(
         g_bindings.capability, g_bindings.can_modify_body_stats);
+    jobject stats_capability = env->GetStaticObjectField(
+        g_bindings.capability, g_bindings.can_see_players_stats);
     jobject player_role = player == nullptr ? nullptr : env->CallObjectMethod(
         player, g_bindings.player_get_role);
     jobject connection = env->GetStaticObjectField(
@@ -429,6 +448,11 @@ bool HasServerStatSyncCapability(JNIEnv* env, jobject player) {
             connection_role, g_bindings.role_has_capability, capability) == JNI_TRUE;
         if (ClearException(env)) g_connection_role_capability = false;
     }
+    if (!ClearException(env) && connection_role != nullptr && stats_capability != nullptr) {
+        g_connection_can_see_players_stats = env->CallBooleanMethod(
+            connection_role, g_bindings.role_has_capability, stats_capability) == JNI_TRUE;
+        if (ClearException(env)) g_connection_can_see_players_stats = false;
+    }
     if (!ClearException(env) && connection != nullptr) {
         coop_host = env->GetBooleanField(
             connection, g_bindings.connection_is_coop_host) == JNI_TRUE;
@@ -439,13 +463,16 @@ bool HasServerStatSyncCapability(JNIEnv* env, jobject player) {
     // The vanilla Lua gate reads IsoPlayer.role, while PacketAuthorization on
     // the server reads UdpConnection.role. Access-level changes in a
     // listen-server session can leave those mirrors out of sync. The native
-    // bridge still sends only SyncPlayerStats; the server remains authoritative
-    // and can reject it, so use any valid client-side mirror to avoid hiding a
-    // control from an admin whose connection role is already authorized.
-    const bool available = HasClientBodyStatsCapability(
-        g_client_role_capability, g_connection_role_capability, coop_host);
+    // bridge keeps the narrow SyncPlayerStats route when authorized and uses
+    // GameClient.sendChangedPlayerStats otherwise; the server remains
+    // authoritative and can still reject or overwrite either path.
+    // PacketAuthorization checks UdpConnection.role, so a player-side role
+    // mirror alone must not enable the restricted packet.
+    const bool available = HasBodyStatsCapability(
+        g_connection_role_capability, coop_host);
     if (player_role != nullptr) env->DeleteLocalRef(player_role);
     if (capability != nullptr) env->DeleteLocalRef(capability);
+    if (stats_capability != nullptr) env->DeleteLocalRef(stats_capability);
     if (connection_role != nullptr) env->DeleteLocalRef(connection_role);
     if (connection != nullptr) env->DeleteLocalRef(connection);
     return available;
@@ -477,6 +504,19 @@ bool SendPlayerStatSync(JNIEnv* env, jobject player, jobject stat) {
     return succeeded;
 }
 
+bool SendChangedPlayerStats(JNIEnv* env, jobject player) {
+    jobject game_client = env->GetStaticObjectField(
+        g_bindings.game_client, g_bindings.game_client_instance);
+    if (game_client == nullptr || ClearException(env)) {
+        if (game_client != nullptr) env->DeleteLocalRef(game_client);
+        return false;
+    }
+    env->CallVoidMethod(game_client, g_bindings.send_changed_player_stats, player);
+    const bool succeeded = !ClearException(env);
+    env->DeleteLocalRef(game_client);
+    return succeeded;
+}
+
 }  // namespace
 
 void UpdatePlayerEffectBridge() {
@@ -485,6 +525,9 @@ void UpdatePlayerEffectBridge() {
         g_status.initialized = false;
         g_status.player_ready = false;
         g_status.server_stat_sync_available = false;
+        g_status.server_stat_sync_via_capability = false;
+        g_status.server_stat_change_packet_available = false;
+        g_change_player_stats_available = false;
         g_status.message = "状态编辑桥接尚未初始化";
         return;
     }
@@ -497,10 +540,22 @@ void UpdatePlayerEffectBridge() {
     if (player == nullptr || ClearException(env)) {
         g_status.player_ready = false;
         g_status.server_stat_sync_available = false;
+        g_status.server_stat_sync_via_capability = false;
+        g_status.server_stat_change_packet_available = false;
+        g_change_player_stats_available = false;
         g_status.message = "等待玩家对象";
         return;
     }
-    g_status.server_stat_sync_available = HasServerStatSyncCapability(env, player);
+    g_status.server_stat_sync_via_capability =
+        HasServerStatSyncCapability(env, player);
+    g_change_player_stats_available =
+        mode == PlayerEffectSessionMode::MultiplayerClient &&
+        g_bindings.game_client_instance != nullptr &&
+        g_bindings.send_changed_player_stats != nullptr &&
+        g_connection_can_see_players_stats;
+    g_status.server_stat_change_packet_available = g_change_player_stats_available;
+    g_status.server_stat_sync_available =
+        g_status.server_stat_sync_via_capability || g_change_player_stats_available;
     if (g_status.entries.empty() || mode_changed) {
         if (!BuildCatalog(env)) {
             g_status.message = "读取角色属性注册表失败";
@@ -518,7 +573,7 @@ void UpdatePlayerEffectBridge() {
         if (mode == PlayerEffectSessionMode::Local) {
             g_status.message = "单机原生状态编辑已启用";
         } else if (mode == PlayerEffectSessionMode::MultiplayerClient &&
-                   g_status.server_stat_sync_available) {
+                   g_status.server_stat_sync_via_capability) {
             if (g_connection_role_capability && !g_client_role_capability) {
                 g_status.message =
                     "联机连接角色具备 CanModifyBodyStats；玩家角色镜像尚未同步，按服务器连接权限提交 SyncPlayerStats";
@@ -531,6 +586,10 @@ void UpdatePlayerEffectBridge() {
             } else {
                 g_status.message = "联机属性可通过原生 SyncPlayerStats 同步";
             }
+        } else if (mode == PlayerEffectSessionMode::MultiplayerClient &&
+                   g_change_player_stats_available) {
+            g_status.message =
+                "当前角色没有 CanModifyBodyStats，改用原版 ChangePlayerStats 间接提交路径；服务器仍会最终校验";
         } else if (mode == PlayerEffectSessionMode::MultiplayerClient) {
             g_status.message = "联机属性仅在本地客户端生效；当前角色无服务器同步权限";
         } else {
@@ -621,20 +680,24 @@ bool SetPlayerCharacterStat(const std::string& id, float value) {
     const bool should_sync = local_succeeded &&
         g_status.session_mode == PlayerEffectSessionMode::MultiplayerClient &&
         g_status.server_stat_sync_available;
-    const bool sync_succeeded = !should_sync || SendPlayerStatSync(
-        env, player, g_internal_entries[entry_index].handle);
+    const bool sync_succeeded = !should_sync ||
+        (g_status.server_stat_sync_via_capability
+            ? SendPlayerStatSync(env, player, g_internal_entries[entry_index].handle)
+            : SendChangedPlayerStats(env, player));
     const bool succeeded = local_succeeded && sync_succeeded;
     if (local_succeeded) {
         g_next_refresh = {};
         if (g_status.session_mode == PlayerEffectSessionMode::Local) {
             g_status.message = "已更新原生角色属性";
         } else if (should_sync && sync_succeeded) {
-            g_status.message = "已更新并通过原生 SyncPlayerStats 提交服务器";
+            g_status.message = g_status.server_stat_sync_via_capability
+                ? "已更新并通过原生 SyncPlayerStats 提交服务器"
+                : "已更新并通过原版 ChangePlayerStats 间接提交服务器";
         } else if (should_sync) {
             g_status.message = "客户端属性已更新，但服务器同步失败";
         } else {
             g_status.message =
-                "已在客户端应用；当前角色无 CanModifyBodyStats 权限，未发送受限包";
+                "已在客户端应用；当前会话没有可用的服务器属性同步路径";
         }
     }
     env->DeleteLocalRef(stats);
@@ -665,20 +728,24 @@ bool ResetPlayerCharacterStat(const std::string& id) {
     const bool should_sync = local_succeeded &&
         g_status.session_mode == PlayerEffectSessionMode::MultiplayerClient &&
         g_status.server_stat_sync_available;
-    const bool sync_succeeded = !should_sync || SendPlayerStatSync(
-        env, player, g_internal_entries[entry_index].handle);
+    const bool sync_succeeded = !should_sync ||
+        (g_status.server_stat_sync_via_capability
+            ? SendPlayerStatSync(env, player, g_internal_entries[entry_index].handle)
+            : SendChangedPlayerStats(env, player));
     const bool succeeded = local_succeeded && sync_succeeded;
     if (local_succeeded) {
         g_next_refresh = {};
         if (g_status.session_mode == PlayerEffectSessionMode::Local) {
             g_status.message = "已重置原生角色属性";
         } else if (should_sync && sync_succeeded) {
-            g_status.message = "已重置并通过原生 SyncPlayerStats 提交服务器";
+            g_status.message = g_status.server_stat_sync_via_capability
+                ? "已重置并通过原生 SyncPlayerStats 提交服务器"
+                : "已重置并通过原版 ChangePlayerStats 间接提交服务器";
         } else if (should_sync) {
             g_status.message = "客户端属性已重置，但服务器同步失败";
         } else {
             g_status.message =
-                "已在客户端重置；当前角色无 CanModifyBodyStats 权限，未发送受限包";
+                "已在客户端重置；当前会话没有可用的服务器属性同步路径";
         }
     }
     env->DeleteLocalRef(stats);

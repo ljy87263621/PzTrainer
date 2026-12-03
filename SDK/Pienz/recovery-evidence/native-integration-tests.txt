@@ -1,0 +1,1 @@
+﻿PASS real JVM attachment: 4 cases, bootstrap JNI calls, local frames, Chinese UTF-8, exception cleanup

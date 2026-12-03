@@ -27,6 +27,7 @@
 #include "ui/components.hpp"
 #include "ui/corpse_payload_panel.hpp"
 #include "ui/experience_editor.hpp"
+#include "ui/farming/farming_page.hpp"
 #include "ui/creation/character_creation_page.hpp"
 #include "ui/vehicle/vehicle_control_page.hpp"
 #include "ui/world/world_interaction_page.hpp"
@@ -36,6 +37,7 @@
 #include "ui/model_effect_controls.hpp"
 #include "ui/navigation.hpp"
 #include "ui/player_preview.hpp"
+#include "ui/pienz_page.hpp"
 #include "ui/settings_page.hpp"
 #include "ui/steam_profile_card.hpp"
 #include "ui/theme.hpp"
@@ -66,9 +68,11 @@ enum class Page {
     Experience,
     VehicleControl,
     WorldInteraction,
+    Farming,
     CharacterCreation,
     Lua,
     LuaRegistered,
+    Pienz,
     Settings,
 };
 
@@ -85,7 +89,7 @@ struct SearchResult {
     int visual_category = -1;
 };
 
-constexpr std::array<SearchEntry, 12> kSearchEntries{{
+constexpr std::array<SearchEntry, 14> kSearchEntries{{
     {"Rage", "rage 暴力自瞄 自动瞄准 自动开枪 静默瞄准", Page::Rage},
     {"Legit", "legit 辅助瞄准 平滑 精度", Page::Legit},
     {"视觉 ESP", "视觉 esp 僵尸 玩家 动物 载具 透视 方框 骨骼", Page::Visual},
@@ -95,8 +99,10 @@ constexpr std::array<SearchEntry, 12> kSearchEntries{{
     {"技能经验", "技能经验 熟练度 等级 xp", Page::Experience},
     {"载具控制", "载具 车辆 引擎 修复 汽油 传送 无碰撞 即停 Instant", Page::VehicleControl},
     {"世界交互", "世界 僵尸 AI 击杀 尸体 容器 战利品 动物 名字 音效 格子 门窗 解锁 碎玻璃 点火 投掷物", Page::WorldInteraction},
+    {"农业面板", "农业 耕种 播种 种子 翻土 耕地 浇水 补水 毁作物 作物成熟 生长阶段 胡萝卜 番茄", Page::Farming},
     {"角色创建", "角色创建 职业 特质 出生 地点 存档 种子 姓名 性别 发型 颜色 胡须 肤色 声音 音调 服装 纹理 预设 技能", Page::CharacterCreation},
     {"Lua", "lua 脚本 加载 重载 卸载", Page::Lua},
+    {"PienZ", "pienz 反编译 原生迁移 SDK 建造目录 尸体清理 车辆钥匙", Page::Pienz},
     {"设置", "设置 配置 选项", Page::Settings},
 }};
 
@@ -145,9 +151,11 @@ const char* PageTitle() {
         case Page::Experience: return settings::Translate("技能经验");
         case Page::VehicleControl: return settings::Translate("载具控制");
         case Page::WorldInteraction: return settings::Translate("世界交互");
+        case Page::Farming: return settings::Translate("农业面板");
         case Page::CharacterCreation: return settings::Translate("角色创建");
         case Page::Lua: return "Lua";
         case Page::LuaRegistered: return g_lua_page_title.c_str();
+        case Page::Pienz: return "PienZ";
         case Page::Settings: return settings::Translate("设置");
     }
     return settings::Translate("视觉");
@@ -262,14 +270,15 @@ void DrawSidebar() {
 
     ImGui::Dummy(ImVec2(0, U(11)));
     DrawSidebarSectionLabel("世界");
-    navigation::BeginGroup("WorldNavigation", 2);
+    navigation::BeginGroup("WorldNavigation", 3);
     SidebarNav("载具控制", navigation::Icon::Vehicle, Page::VehicleControl);
     SidebarNav("世界交互", navigation::Icon::World, Page::WorldInteraction);
+    SidebarNav("农业面板", navigation::Icon::Farming, Page::Farming);
     navigation::EndGroup();
 
     ImGui::Dummy(ImVec2(0, U(11)));
     DrawSidebarSectionLabel("工具");
-    navigation::BeginGroup("ToolsNavigation", 2 + integrated_lua_category_count);
+    navigation::BeginGroup("ToolsNavigation", 3 + integrated_lua_category_count);
     SidebarNav("Lua", navigation::Icon::Lua, Page::Lua);
     for (const bridge::LuaUiCategory& category : lua_categories) {
         if (category.standalone) continue;
@@ -287,6 +296,7 @@ void DrawSidebar() {
             bridge::SelectLuaUiCategory(category.id);
         }
     }
+    SidebarNav("PienZ", navigation::Icon::Spark, Page::Pienz);
     SidebarNav("设置", navigation::Icon::Settings, Page::Settings);
     navigation::EndGroup();
     ImGui::EndChild();
@@ -883,11 +893,13 @@ void DrawContent(const bridge::FrameSnapshot& frame) {
         case Page::Experience: DrawExperienceEditor(); break;
         case Page::VehicleControl: DrawVehicleControlPage(); break;
         case Page::WorldInteraction: DrawWorldInteractionPage(); break;
+        case Page::Farming: DrawFarmingPage(); break;
         case Page::CharacterCreation: DrawCharacterCreationPage(); break;
         case Page::Lua: DrawLuaPage(); break;
         case Page::LuaRegistered:
             bridge::DrawLuaCategoryPage(bridge::SelectedLuaUiCategory());
             break;
+        case Page::Pienz: DrawPienzPage(frame); break;
         case Page::Settings: DrawSettingsPage(); break;
     }
     ImGui::PopStyleVar();

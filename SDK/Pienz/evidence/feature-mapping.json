@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "game_api_manifest": "SDK/game-api-manifest.json",
+  "modules": [
+    {"module":"catalog_capture","status":"ui_integrated","capability_id":"pienz.catalog","bridge_action_keys":["pienz_catalog_refresh","pienz_build_preview","pienz_build_action"],"ui_entry_points":["PienzCatalog","PienzBuildPreview"],"next_action":"建造最终服务器确认"},
+    {"module":"connection_state_hooks","status":"bridge_integrated","capability_id":"pienz.connection","bridge_action_keys":["pienz_noclip"],"ui_entry_points":["PienZNoClip"],"next_action":"对照连接状态清理"},
+    {"module":"container_jobs","status":"ui_integrated","capability_id":"pienz.container_jobs","bridge_action_keys":["pienz_container_job"],"ui_entry_points":["PienZContainerJob"],"next_action":"容器分批结果表"},
+    {"module":"context_menu","status":"bridge_integrated","capability_id":"pienz.context_menu","bridge_action_keys":[],"ui_entry_points":["PienZContextMenu"],"next_action":"JNI ABI 对照"},
+    {"module":"corpse_removal","status":"ui_integrated","capability_id":"pienz.corpse_cleanup","bridge_action_keys":["pienz_corpses_loaded"],"ui_entry_points":["PienZLoadedCorpses"],"next_action":"分层统计"},
+    {"module":"creator","status":"equivalent_existing","capability_id":"game.creator","bridge_action_keys":[],"ui_entry_points":["CharacterCreation"],"next_action":"角色切换一致性"},
+    {"module":"entity_snapshot","status":"ui_integrated","capability_id":"pienz.entity_snapshot","bridge_action_keys":["pienz_entity_snapshot"],"ui_entry_points":["PienZEntitySnapshot"],"next_action":"网格和动画明细"},
+    {"module":"equipped_clothes","status":"ui_integrated","capability_id":"pienz.equipped_clothes","bridge_action_keys":["pienz_equipped_clothes"],"ui_entry_points":["PienZInventoryFeatures"],"next_action":"同步回读"},
+    {"module":"instant_actions","status":"ui_integrated","capability_id":"pienz.instant_actions","bridge_action_keys":["pienz_instant_actions"],"ui_entry_points":["PienZInstantActions"],"next_action":"动作细分反馈"},
+    {"module":"instant_transfers","status":"ui_integrated","capability_id":"pienz.instant_transfers","bridge_action_keys":["pienz_instant_transfers","pienz_vehicle_key","pienz_fishing"],"ui_entry_points":["PienZInstantTransfers","PienZFishing"],"next_action":"事务回读"},
+    {"module":"inventory_features","status":"ui_integrated","capability_id":"pienz.inventory_features","bridge_action_keys":["pienz_refill_fluid","pienz_unlimited_ammo"],"ui_entry_points":["PienZFluid","PienZInventoryFeatures"],"next_action":"弹药/装备回读"},
+    {"module":"item_spawn","status":"ui_integrated","capability_id":"pienz.item_spawn","bridge_action_keys":["pienz_item_spawn"],"ui_entry_points":["PienZItemSpawn"],"next_action":"物品存在性回读"},
+    {"module":"map_reveal","status":"equivalent_existing","capability_id":"game.map_reveal","bridge_action_keys":[],"ui_entry_points":["WorldVisual"],"next_action":"保持原版实现"},
+    {"module":"object_picker","status":"ui_integrated","capability_id":"pienz.object_picker","bridge_action_keys":["pienz_object_scan","pienz_object_pick"],"ui_entry_points":["PienZObjectScan","PienZObjectPicker"],"next_action":"高亮恢复状态"},
+    {"module":"player_info","status":"ui_integrated","capability_id":"pienz.player_info","bridge_action_keys":["pienz_player_info_refresh"],"ui_entry_points":["PienZPlayerInfo"],"next_action":"位置来源和时效"},
+    {"module":"player_needs","status":"ui_integrated","capability_id":"pienz.player_needs","bridge_action_keys":["pienz_player_needs"],"ui_entry_points":["PienZNeeds"],"next_action":"需求动作细分"},
+    {"module":"teleport","status":"ui_integrated","capability_id":"pienz.teleport","bridge_action_keys":["pienz_teleport"],"ui_entry_points":["PienZTeleport"],"next_action":"路线反馈统计"},
+    {"module":"vehicle_outline","status":"equivalent_existing","capability_id":"game.vehicle_outline","bridge_action_keys":[],"ui_entry_points":["Visual"],"next_action":"保持项目渲染实现"},
+    {"module":"vehicle_repair","status":"ui_integrated","capability_id":"pienz.vehicle_repair","bridge_action_keys":["pienz_vehicle_repair","pienz_vehicle_remove"],"ui_entry_points":["PienZVehicleTasks"],"next_action":"部件级回包"},
+    {"module":"world_map_geometry","status":"ui_integrated","capability_id":"pienz.map_geometry","bridge_action_keys":["pienz_map_geometry"],"ui_entry_points":["PienZMapGeometry"],"next_action":"来源和遮挡增强"},
+    {"module":"zombie_useless","status":"ui_integrated","capability_id":"pienz.zombie_state","bridge_action_keys":["pienz_zombie_useless"],"ui_entry_points":["PienZZombie"],"next_action":"断线恢复统计"}
+  ]
+}

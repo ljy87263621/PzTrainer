@@ -1,0 +1,2 @@
+# Preserve this user-requested reference DLL despite the repository-wide *.dll rule.
+!PienZ.dll

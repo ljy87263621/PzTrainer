@@ -214,9 +214,10 @@ bool ProtectStat(const char* id, bool requested) {
     const float reset = entry->minimum +
         (entry->maximum - entry->minimum) * 0.01f;
     if (entry->value < trigger) return false;
-    if (std::string(id) == "thirst" &&
-        !GetPlayerEffectStatus().server_stat_sync_available &&
-        CanSetServerCharacterStat(entry->id)) {
+    // Thirst has a narrower vanilla Drink route that does not depend on
+    // CanModifyBodyStats or the broader stats packet permission. Prefer it even
+    // when the general fallback packet is available.
+    if (std::string(id) == "thirst" && CanSetServerCharacterStat(entry->id)) {
         return SetServerCharacterStat(entry->id, reset);
     }
     return SetPlayerCharacterStat(entry->id, reset);

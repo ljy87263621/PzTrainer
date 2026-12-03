@@ -52,6 +52,7 @@ struct Candidate {
     bridge::ScreenPoint point{};
     bridge::WorldPoint world_point{};
     float cursor_distance_squared = std::numeric_limits<float>::max();
+    int target_priority = std::numeric_limits<int>::max();
     float priority_score = -std::numeric_limits<float>::max();
 };
 
@@ -206,12 +207,12 @@ WeaponGroup ClassifyWeapon(const std::string& full_type, float maximum_range) {
     return WeaponGroup::Rifle;
 }
 
-const LegitWeaponSettings* ActivePreset(const AimSettings& settings,
-                                        WeaponGroup weapon_group) {
-    const LegitWeaponSettings& specific = settings.legit_presets[
+LegitWeaponSettings* ActivePreset(AimSettings& settings,
+                                  WeaponGroup weapon_group) {
+    LegitWeaponSettings& specific = settings.legit_presets[
         static_cast<std::size_t>(weapon_group)];
     if (specific.enabled) return &specific;
-    const LegitWeaponSettings& global = settings.legit_presets[
+    LegitWeaponSettings& global = settings.legit_presets[
         static_cast<std::size_t>(WeaponGroup::Global)];
     return global.enabled ? &global : nullptr;
 }
@@ -266,7 +267,8 @@ Candidate EvaluateZombie(const bridge::ZombieSnapshot& zombie,
     const float estimated_damage_percent = std::clamp(
         weapon_damage / zombie.current_health * 100.0f, 0.0f, 100.0f);
 
-    for (const TargetBinding& binding : kTargetBindings) {
+    for (std::size_t target_index = 0; target_index < kTargetBindings.size(); ++target_index) {
+        const TargetBinding& binding = kTargetBindings[target_index];
         const std::uint32_t bit = static_cast<std::uint32_t>(binding.point);
         if ((preset.target_points & bit) == 0) continue;
         const bridge::ScreenPoint fallback =
@@ -282,12 +284,16 @@ Candidate EvaluateZombie(const bridge::ZombieSnapshot& zombie,
         const float delta_x = point.x - cursor_x;
         const float delta_y = point.y - cursor_y;
         const float distance_squared = delta_x * delta_x + delta_y * delta_y;
-        if (distance_squared < result.cursor_distance_squared) {
+        const int priority = static_cast<int>(target_index);
+        if (!result.valid || priority < result.target_priority ||
+            (priority == result.target_priority &&
+             distance_squared < result.cursor_distance_squared)) {
             result.valid = true;
             result.identity = zombie.identity;
             result.point = point;
             result.world_point = zombie.bone_world_positions[binding.bone_index];
             result.cursor_distance_squared = distance_squared;
+            result.target_priority = priority;
         }
     }
     if (result.valid) {
@@ -337,7 +343,8 @@ Candidate EvaluatePlayer(const bridge::PlayerSnapshot& player,
     }
     const float estimated_damage_percent = std::clamp(
         weapon_damage / player.current_health * 100.0f, 0.0f, 100.0f);
-    for (const TargetBinding& binding : kTargetBindings) {
+    for (std::size_t target_index = 0; target_index < kTargetBindings.size(); ++target_index) {
+        const TargetBinding& binding = kTargetBindings[target_index];
         const std::uint32_t bit = static_cast<std::uint32_t>(binding.point);
         if ((preset.target_points & bit) == 0) continue;
         bridge::ScreenPoint point = player.has_bones
@@ -350,13 +357,17 @@ Candidate EvaluatePlayer(const bridge::PlayerSnapshot& player,
         const float delta_x = point.x - cursor_x;
         const float delta_y = point.y - cursor_y;
         const float distance_squared = delta_x * delta_x + delta_y * delta_y;
-        if (distance_squared < result.cursor_distance_squared) {
+        const int priority = static_cast<int>(target_index);
+        if (!result.valid || priority < result.target_priority ||
+            (priority == result.target_priority &&
+             distance_squared < result.cursor_distance_squared)) {
             result.valid = true;
             result.is_player = true;
             result.identity = player.identity;
             result.point = point;
             result.world_point = player.bone_world_positions[binding.bone_index];
             result.cursor_distance_squared = distance_squared;
+            result.target_priority = priority;
         }
     }
     if (result.valid) {
@@ -505,12 +516,16 @@ void UpdateLegitAim(const bridge::FrameSnapshot& frame, bool menu_visible,
     g_status.firearm_ready = true;
     g_status.weapon_group = weapon_group;
     g_status.weapon_type = weapon_type;
-    const LegitWeaponSettings* preset = ActivePreset(settings, weapon_group);
+    LegitWeaponSettings* preset = ActivePreset(settings, weapon_group);
     if (preset == nullptr) {
         env->DeleteLocalRef(weapon);
         env->DeleteLocalRef(player);
         ClearTarget("当前枪械预设未启用");
         return;
+    }
+    if (preset->target_points == 0) {
+        preset->target_points = static_cast<std::uint32_t>(TargetPoint::Head);
+        preset = ActivePreset(settings, weapon_group);
     }
 
     if (preset->remove_visual_recoil) {

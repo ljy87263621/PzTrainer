@@ -1,0 +1,2764 @@
+{
+  "input_dll_sha256": "df57563fee0d4abfe00386f996680b2c261a8d1c353c881f0add5c389fb5d97f",
+  "jni_header": "D:\\Develope\\Dev_Env\\JDK25\\include\\jni.h",
+  "jni_header_sha256": "1e03bd83d1662ac00647f7a06c11d32333767ee537803ec1d153e89888414520",
+  "functions": [
+    {
+      "slot": 4,
+      "offset": 32,
+      "name": "GetVersion",
+      "return_type": "jint",
+      "arguments": [
+        "JNIEnv *env"
+      ]
+    },
+    {
+      "slot": 5,
+      "offset": 40,
+      "name": "DefineClass",
+      "return_type": "jclass",
+      "arguments": [
+        "JNIEnv *env",
+        "const char *name",
+        "jobject loader",
+        "const jbyte *buf",
+        "jsize len"
+      ]
+    },
+    {
+      "slot": 6,
+      "offset": 48,
+      "name": "FindClass",
+      "return_type": "jclass",
+      "arguments": [
+        "JNIEnv *env",
+        "const char *name"
+      ]
+    },
+    {
+      "slot": 7,
+      "offset": 56,
+      "name": "FromReflectedMethod",
+      "return_type": "jmethodID",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject method"
+      ]
+    },
+    {
+      "slot": 8,
+      "offset": 64,
+      "name": "FromReflectedField",
+      "return_type": "jfieldID",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject field"
+      ]
+    },
+    {
+      "slot": 9,
+      "offset": 72,
+      "name": "ToReflectedMethod",
+      "return_type": "jobject",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass cls",
+        "jmethodID methodID",
+        "jboolean isStatic"
+      ]
+    },
+    {
+      "slot": 10,
+      "offset": 80,
+      "name": "GetSuperclass",
+      "return_type": "jclass",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass sub"
+      ]
+    },
+    {
+      "slot": 11,
+      "offset": 88,
+      "name": "IsAssignableFrom",
+      "return_type": "jboolean",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass sub",
+        "jclass sup"
+      ]
+    },
+    {
+      "slot": 12,
+      "offset": 96,
+      "name": "ToReflectedField",
+      "return_type": "jobject",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass cls",
+        "jfieldID fieldID",
+        "jboolean isStatic"
+      ]
+    },
+    {
+      "slot": 13,
+      "offset": 104,
+      "name": "Throw",
+      "return_type": "jint",
+      "arguments": [
+        "JNIEnv *env",
+        "jthrowable obj"
+      ]
+    },
+    {
+      "slot": 14,
+      "offset": 112,
+      "name": "ThrowNew",
+      "return_type": "jint",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "const char *msg"
+      ]
+    },
+    {
+      "slot": 15,
+      "offset": 120,
+      "name": "ExceptionOccurred",
+      "return_type": "jthrowable",
+      "arguments": [
+        "JNIEnv *env"
+      ]
+    },
+    {
+      "slot": 16,
+      "offset": 128,
+      "name": "ExceptionDescribe",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env"
+      ]
+    },
+    {
+      "slot": 17,
+      "offset": 136,
+      "name": "ExceptionClear",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env"
+      ]
+    },
+    {
+      "slot": 18,
+      "offset": 144,
+      "name": "FatalError",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "const char *msg"
+      ]
+    },
+    {
+      "slot": 19,
+      "offset": 152,
+      "name": "PushLocalFrame",
+      "return_type": "jint",
+      "arguments": [
+        "JNIEnv *env",
+        "jint capacity"
+      ]
+    },
+    {
+      "slot": 20,
+      "offset": 160,
+      "name": "PopLocalFrame",
+      "return_type": "jobject",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject result"
+      ]
+    },
+    {
+      "slot": 21,
+      "offset": 168,
+      "name": "NewGlobalRef",
+      "return_type": "jobject",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject lobj"
+      ]
+    },
+    {
+      "slot": 22,
+      "offset": 176,
+      "name": "DeleteGlobalRef",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject gref"
+      ]
+    },
+    {
+      "slot": 23,
+      "offset": 184,
+      "name": "DeleteLocalRef",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj"
+      ]
+    },
+    {
+      "slot": 24,
+      "offset": 192,
+      "name": "IsSameObject",
+      "return_type": "jboolean",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj1",
+        "jobject obj2"
+      ]
+    },
+    {
+      "slot": 25,
+      "offset": 200,
+      "name": "NewLocalRef",
+      "return_type": "jobject",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject ref"
+      ]
+    },
+    {
+      "slot": 26,
+      "offset": 208,
+      "name": "EnsureLocalCapacity",
+      "return_type": "jint",
+      "arguments": [
+        "JNIEnv *env",
+        "jint capacity"
+      ]
+    },
+    {
+      "slot": 27,
+      "offset": 216,
+      "name": "AllocObject",
+      "return_type": "jobject",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz"
+      ]
+    },
+    {
+      "slot": 28,
+      "offset": 224,
+      "name": "NewObject",
+      "return_type": "jobject",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jmethodID methodID",
+        "..."
+      ]
+    },
+    {
+      "slot": 29,
+      "offset": 232,
+      "name": "NewObjectV",
+      "return_type": "jobject",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jmethodID methodID",
+        "va_list args"
+      ]
+    },
+    {
+      "slot": 30,
+      "offset": 240,
+      "name": "NewObjectA",
+      "return_type": "jobject",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jmethodID methodID",
+        "const jvalue *args"
+      ]
+    },
+    {
+      "slot": 31,
+      "offset": 248,
+      "name": "GetObjectClass",
+      "return_type": "jclass",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj"
+      ]
+    },
+    {
+      "slot": 32,
+      "offset": 256,
+      "name": "IsInstanceOf",
+      "return_type": "jboolean",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jclass clazz"
+      ]
+    },
+    {
+      "slot": 33,
+      "offset": 264,
+      "name": "GetMethodID",
+      "return_type": "jmethodID",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "const char *name",
+        "const char *sig"
+      ]
+    },
+    {
+      "slot": 34,
+      "offset": 272,
+      "name": "CallObjectMethod",
+      "return_type": "jobject",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jmethodID methodID",
+        "..."
+      ]
+    },
+    {
+      "slot": 35,
+      "offset": 280,
+      "name": "CallObjectMethodV",
+      "return_type": "jobject",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jmethodID methodID",
+        "va_list args"
+      ]
+    },
+    {
+      "slot": 36,
+      "offset": 288,
+      "name": "CallObjectMethodA",
+      "return_type": "jobject",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jmethodID methodID",
+        "const jvalue * args"
+      ]
+    },
+    {
+      "slot": 37,
+      "offset": 296,
+      "name": "CallBooleanMethod",
+      "return_type": "jboolean",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jmethodID methodID",
+        "..."
+      ]
+    },
+    {
+      "slot": 38,
+      "offset": 304,
+      "name": "CallBooleanMethodV",
+      "return_type": "jboolean",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jmethodID methodID",
+        "va_list args"
+      ]
+    },
+    {
+      "slot": 39,
+      "offset": 312,
+      "name": "CallBooleanMethodA",
+      "return_type": "jboolean",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jmethodID methodID",
+        "const jvalue * args"
+      ]
+    },
+    {
+      "slot": 40,
+      "offset": 320,
+      "name": "CallByteMethod",
+      "return_type": "jbyte",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jmethodID methodID",
+        "..."
+      ]
+    },
+    {
+      "slot": 41,
+      "offset": 328,
+      "name": "CallByteMethodV",
+      "return_type": "jbyte",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jmethodID methodID",
+        "va_list args"
+      ]
+    },
+    {
+      "slot": 42,
+      "offset": 336,
+      "name": "CallByteMethodA",
+      "return_type": "jbyte",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jmethodID methodID",
+        "const jvalue *args"
+      ]
+    },
+    {
+      "slot": 43,
+      "offset": 344,
+      "name": "CallCharMethod",
+      "return_type": "jchar",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jmethodID methodID",
+        "..."
+      ]
+    },
+    {
+      "slot": 44,
+      "offset": 352,
+      "name": "CallCharMethodV",
+      "return_type": "jchar",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jmethodID methodID",
+        "va_list args"
+      ]
+    },
+    {
+      "slot": 45,
+      "offset": 360,
+      "name": "CallCharMethodA",
+      "return_type": "jchar",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jmethodID methodID",
+        "const jvalue *args"
+      ]
+    },
+    {
+      "slot": 46,
+      "offset": 368,
+      "name": "CallShortMethod",
+      "return_type": "jshort",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jmethodID methodID",
+        "..."
+      ]
+    },
+    {
+      "slot": 47,
+      "offset": 376,
+      "name": "CallShortMethodV",
+      "return_type": "jshort",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jmethodID methodID",
+        "va_list args"
+      ]
+    },
+    {
+      "slot": 48,
+      "offset": 384,
+      "name": "CallShortMethodA",
+      "return_type": "jshort",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jmethodID methodID",
+        "const jvalue *args"
+      ]
+    },
+    {
+      "slot": 49,
+      "offset": 392,
+      "name": "CallIntMethod",
+      "return_type": "jint",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jmethodID methodID",
+        "..."
+      ]
+    },
+    {
+      "slot": 50,
+      "offset": 400,
+      "name": "CallIntMethodV",
+      "return_type": "jint",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jmethodID methodID",
+        "va_list args"
+      ]
+    },
+    {
+      "slot": 51,
+      "offset": 408,
+      "name": "CallIntMethodA",
+      "return_type": "jint",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jmethodID methodID",
+        "const jvalue *args"
+      ]
+    },
+    {
+      "slot": 52,
+      "offset": 416,
+      "name": "CallLongMethod",
+      "return_type": "jlong",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jmethodID methodID",
+        "..."
+      ]
+    },
+    {
+      "slot": 53,
+      "offset": 424,
+      "name": "CallLongMethodV",
+      "return_type": "jlong",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jmethodID methodID",
+        "va_list args"
+      ]
+    },
+    {
+      "slot": 54,
+      "offset": 432,
+      "name": "CallLongMethodA",
+      "return_type": "jlong",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jmethodID methodID",
+        "const jvalue *args"
+      ]
+    },
+    {
+      "slot": 55,
+      "offset": 440,
+      "name": "CallFloatMethod",
+      "return_type": "jfloat",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jmethodID methodID",
+        "..."
+      ]
+    },
+    {
+      "slot": 56,
+      "offset": 448,
+      "name": "CallFloatMethodV",
+      "return_type": "jfloat",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jmethodID methodID",
+        "va_list args"
+      ]
+    },
+    {
+      "slot": 57,
+      "offset": 456,
+      "name": "CallFloatMethodA",
+      "return_type": "jfloat",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jmethodID methodID",
+        "const jvalue *args"
+      ]
+    },
+    {
+      "slot": 58,
+      "offset": 464,
+      "name": "CallDoubleMethod",
+      "return_type": "jdouble",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jmethodID methodID",
+        "..."
+      ]
+    },
+    {
+      "slot": 59,
+      "offset": 472,
+      "name": "CallDoubleMethodV",
+      "return_type": "jdouble",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jmethodID methodID",
+        "va_list args"
+      ]
+    },
+    {
+      "slot": 60,
+      "offset": 480,
+      "name": "CallDoubleMethodA",
+      "return_type": "jdouble",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jmethodID methodID",
+        "const jvalue *args"
+      ]
+    },
+    {
+      "slot": 61,
+      "offset": 488,
+      "name": "CallVoidMethod",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jmethodID methodID",
+        "..."
+      ]
+    },
+    {
+      "slot": 62,
+      "offset": 496,
+      "name": "CallVoidMethodV",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jmethodID methodID",
+        "va_list args"
+      ]
+    },
+    {
+      "slot": 63,
+      "offset": 504,
+      "name": "CallVoidMethodA",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jmethodID methodID",
+        "const jvalue * args"
+      ]
+    },
+    {
+      "slot": 64,
+      "offset": 512,
+      "name": "CallNonvirtualObjectMethod",
+      "return_type": "jobject",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jclass clazz",
+        "jmethodID methodID",
+        "..."
+      ]
+    },
+    {
+      "slot": 65,
+      "offset": 520,
+      "name": "CallNonvirtualObjectMethodV",
+      "return_type": "jobject",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jclass clazz",
+        "jmethodID methodID",
+        "va_list args"
+      ]
+    },
+    {
+      "slot": 66,
+      "offset": 528,
+      "name": "CallNonvirtualObjectMethodA",
+      "return_type": "jobject",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jclass clazz",
+        "jmethodID methodID",
+        "const jvalue * args"
+      ]
+    },
+    {
+      "slot": 67,
+      "offset": 536,
+      "name": "CallNonvirtualBooleanMethod",
+      "return_type": "jboolean",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jclass clazz",
+        "jmethodID methodID",
+        "..."
+      ]
+    },
+    {
+      "slot": 68,
+      "offset": 544,
+      "name": "CallNonvirtualBooleanMethodV",
+      "return_type": "jboolean",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jclass clazz",
+        "jmethodID methodID",
+        "va_list args"
+      ]
+    },
+    {
+      "slot": 69,
+      "offset": 552,
+      "name": "CallNonvirtualBooleanMethodA",
+      "return_type": "jboolean",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jclass clazz",
+        "jmethodID methodID",
+        "const jvalue * args"
+      ]
+    },
+    {
+      "slot": 70,
+      "offset": 560,
+      "name": "CallNonvirtualByteMethod",
+      "return_type": "jbyte",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jclass clazz",
+        "jmethodID methodID",
+        "..."
+      ]
+    },
+    {
+      "slot": 71,
+      "offset": 568,
+      "name": "CallNonvirtualByteMethodV",
+      "return_type": "jbyte",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jclass clazz",
+        "jmethodID methodID",
+        "va_list args"
+      ]
+    },
+    {
+      "slot": 72,
+      "offset": 576,
+      "name": "CallNonvirtualByteMethodA",
+      "return_type": "jbyte",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jclass clazz",
+        "jmethodID methodID",
+        "const jvalue *args"
+      ]
+    },
+    {
+      "slot": 73,
+      "offset": 584,
+      "name": "CallNonvirtualCharMethod",
+      "return_type": "jchar",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jclass clazz",
+        "jmethodID methodID",
+        "..."
+      ]
+    },
+    {
+      "slot": 74,
+      "offset": 592,
+      "name": "CallNonvirtualCharMethodV",
+      "return_type": "jchar",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jclass clazz",
+        "jmethodID methodID",
+        "va_list args"
+      ]
+    },
+    {
+      "slot": 75,
+      "offset": 600,
+      "name": "CallNonvirtualCharMethodA",
+      "return_type": "jchar",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jclass clazz",
+        "jmethodID methodID",
+        "const jvalue *args"
+      ]
+    },
+    {
+      "slot": 76,
+      "offset": 608,
+      "name": "CallNonvirtualShortMethod",
+      "return_type": "jshort",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jclass clazz",
+        "jmethodID methodID",
+        "..."
+      ]
+    },
+    {
+      "slot": 77,
+      "offset": 616,
+      "name": "CallNonvirtualShortMethodV",
+      "return_type": "jshort",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jclass clazz",
+        "jmethodID methodID",
+        "va_list args"
+      ]
+    },
+    {
+      "slot": 78,
+      "offset": 624,
+      "name": "CallNonvirtualShortMethodA",
+      "return_type": "jshort",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jclass clazz",
+        "jmethodID methodID",
+        "const jvalue *args"
+      ]
+    },
+    {
+      "slot": 79,
+      "offset": 632,
+      "name": "CallNonvirtualIntMethod",
+      "return_type": "jint",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jclass clazz",
+        "jmethodID methodID",
+        "..."
+      ]
+    },
+    {
+      "slot": 80,
+      "offset": 640,
+      "name": "CallNonvirtualIntMethodV",
+      "return_type": "jint",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jclass clazz",
+        "jmethodID methodID",
+        "va_list args"
+      ]
+    },
+    {
+      "slot": 81,
+      "offset": 648,
+      "name": "CallNonvirtualIntMethodA",
+      "return_type": "jint",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jclass clazz",
+        "jmethodID methodID",
+        "const jvalue *args"
+      ]
+    },
+    {
+      "slot": 82,
+      "offset": 656,
+      "name": "CallNonvirtualLongMethod",
+      "return_type": "jlong",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jclass clazz",
+        "jmethodID methodID",
+        "..."
+      ]
+    },
+    {
+      "slot": 83,
+      "offset": 664,
+      "name": "CallNonvirtualLongMethodV",
+      "return_type": "jlong",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jclass clazz",
+        "jmethodID methodID",
+        "va_list args"
+      ]
+    },
+    {
+      "slot": 84,
+      "offset": 672,
+      "name": "CallNonvirtualLongMethodA",
+      "return_type": "jlong",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jclass clazz",
+        "jmethodID methodID",
+        "const jvalue *args"
+      ]
+    },
+    {
+      "slot": 85,
+      "offset": 680,
+      "name": "CallNonvirtualFloatMethod",
+      "return_type": "jfloat",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jclass clazz",
+        "jmethodID methodID",
+        "..."
+      ]
+    },
+    {
+      "slot": 86,
+      "offset": 688,
+      "name": "CallNonvirtualFloatMethodV",
+      "return_type": "jfloat",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jclass clazz",
+        "jmethodID methodID",
+        "va_list args"
+      ]
+    },
+    {
+      "slot": 87,
+      "offset": 696,
+      "name": "CallNonvirtualFloatMethodA",
+      "return_type": "jfloat",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jclass clazz",
+        "jmethodID methodID",
+        "const jvalue *args"
+      ]
+    },
+    {
+      "slot": 88,
+      "offset": 704,
+      "name": "CallNonvirtualDoubleMethod",
+      "return_type": "jdouble",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jclass clazz",
+        "jmethodID methodID",
+        "..."
+      ]
+    },
+    {
+      "slot": 89,
+      "offset": 712,
+      "name": "CallNonvirtualDoubleMethodV",
+      "return_type": "jdouble",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jclass clazz",
+        "jmethodID methodID",
+        "va_list args"
+      ]
+    },
+    {
+      "slot": 90,
+      "offset": 720,
+      "name": "CallNonvirtualDoubleMethodA",
+      "return_type": "jdouble",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jclass clazz",
+        "jmethodID methodID",
+        "const jvalue *args"
+      ]
+    },
+    {
+      "slot": 91,
+      "offset": 728,
+      "name": "CallNonvirtualVoidMethod",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jclass clazz",
+        "jmethodID methodID",
+        "..."
+      ]
+    },
+    {
+      "slot": 92,
+      "offset": 736,
+      "name": "CallNonvirtualVoidMethodV",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jclass clazz",
+        "jmethodID methodID",
+        "va_list args"
+      ]
+    },
+    {
+      "slot": 93,
+      "offset": 744,
+      "name": "CallNonvirtualVoidMethodA",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jclass clazz",
+        "jmethodID methodID",
+        "const jvalue * args"
+      ]
+    },
+    {
+      "slot": 94,
+      "offset": 752,
+      "name": "GetFieldID",
+      "return_type": "jfieldID",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "const char *name",
+        "const char *sig"
+      ]
+    },
+    {
+      "slot": 95,
+      "offset": 760,
+      "name": "GetObjectField",
+      "return_type": "jobject",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jfieldID fieldID"
+      ]
+    },
+    {
+      "slot": 96,
+      "offset": 768,
+      "name": "GetBooleanField",
+      "return_type": "jboolean",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jfieldID fieldID"
+      ]
+    },
+    {
+      "slot": 97,
+      "offset": 776,
+      "name": "GetByteField",
+      "return_type": "jbyte",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jfieldID fieldID"
+      ]
+    },
+    {
+      "slot": 98,
+      "offset": 784,
+      "name": "GetCharField",
+      "return_type": "jchar",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jfieldID fieldID"
+      ]
+    },
+    {
+      "slot": 99,
+      "offset": 792,
+      "name": "GetShortField",
+      "return_type": "jshort",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jfieldID fieldID"
+      ]
+    },
+    {
+      "slot": 100,
+      "offset": 800,
+      "name": "GetIntField",
+      "return_type": "jint",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jfieldID fieldID"
+      ]
+    },
+    {
+      "slot": 101,
+      "offset": 808,
+      "name": "GetLongField",
+      "return_type": "jlong",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jfieldID fieldID"
+      ]
+    },
+    {
+      "slot": 102,
+      "offset": 816,
+      "name": "GetFloatField",
+      "return_type": "jfloat",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jfieldID fieldID"
+      ]
+    },
+    {
+      "slot": 103,
+      "offset": 824,
+      "name": "GetDoubleField",
+      "return_type": "jdouble",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jfieldID fieldID"
+      ]
+    },
+    {
+      "slot": 104,
+      "offset": 832,
+      "name": "SetObjectField",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jfieldID fieldID",
+        "jobject val"
+      ]
+    },
+    {
+      "slot": 105,
+      "offset": 840,
+      "name": "SetBooleanField",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jfieldID fieldID",
+        "jboolean val"
+      ]
+    },
+    {
+      "slot": 106,
+      "offset": 848,
+      "name": "SetByteField",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jfieldID fieldID",
+        "jbyte val"
+      ]
+    },
+    {
+      "slot": 107,
+      "offset": 856,
+      "name": "SetCharField",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jfieldID fieldID",
+        "jchar val"
+      ]
+    },
+    {
+      "slot": 108,
+      "offset": 864,
+      "name": "SetShortField",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jfieldID fieldID",
+        "jshort val"
+      ]
+    },
+    {
+      "slot": 109,
+      "offset": 872,
+      "name": "SetIntField",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jfieldID fieldID",
+        "jint val"
+      ]
+    },
+    {
+      "slot": 110,
+      "offset": 880,
+      "name": "SetLongField",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jfieldID fieldID",
+        "jlong val"
+      ]
+    },
+    {
+      "slot": 111,
+      "offset": 888,
+      "name": "SetFloatField",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jfieldID fieldID",
+        "jfloat val"
+      ]
+    },
+    {
+      "slot": 112,
+      "offset": 896,
+      "name": "SetDoubleField",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj",
+        "jfieldID fieldID",
+        "jdouble val"
+      ]
+    },
+    {
+      "slot": 113,
+      "offset": 904,
+      "name": "GetStaticMethodID",
+      "return_type": "jmethodID",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "const char *name",
+        "const char *sig"
+      ]
+    },
+    {
+      "slot": 114,
+      "offset": 912,
+      "name": "CallStaticObjectMethod",
+      "return_type": "jobject",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jmethodID methodID",
+        "..."
+      ]
+    },
+    {
+      "slot": 115,
+      "offset": 920,
+      "name": "CallStaticObjectMethodV",
+      "return_type": "jobject",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jmethodID methodID",
+        "va_list args"
+      ]
+    },
+    {
+      "slot": 116,
+      "offset": 928,
+      "name": "CallStaticObjectMethodA",
+      "return_type": "jobject",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jmethodID methodID",
+        "const jvalue *args"
+      ]
+    },
+    {
+      "slot": 117,
+      "offset": 936,
+      "name": "CallStaticBooleanMethod",
+      "return_type": "jboolean",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jmethodID methodID",
+        "..."
+      ]
+    },
+    {
+      "slot": 118,
+      "offset": 944,
+      "name": "CallStaticBooleanMethodV",
+      "return_type": "jboolean",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jmethodID methodID",
+        "va_list args"
+      ]
+    },
+    {
+      "slot": 119,
+      "offset": 952,
+      "name": "CallStaticBooleanMethodA",
+      "return_type": "jboolean",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jmethodID methodID",
+        "const jvalue *args"
+      ]
+    },
+    {
+      "slot": 120,
+      "offset": 960,
+      "name": "CallStaticByteMethod",
+      "return_type": "jbyte",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jmethodID methodID",
+        "..."
+      ]
+    },
+    {
+      "slot": 121,
+      "offset": 968,
+      "name": "CallStaticByteMethodV",
+      "return_type": "jbyte",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jmethodID methodID",
+        "va_list args"
+      ]
+    },
+    {
+      "slot": 122,
+      "offset": 976,
+      "name": "CallStaticByteMethodA",
+      "return_type": "jbyte",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jmethodID methodID",
+        "const jvalue *args"
+      ]
+    },
+    {
+      "slot": 123,
+      "offset": 984,
+      "name": "CallStaticCharMethod",
+      "return_type": "jchar",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jmethodID methodID",
+        "..."
+      ]
+    },
+    {
+      "slot": 124,
+      "offset": 992,
+      "name": "CallStaticCharMethodV",
+      "return_type": "jchar",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jmethodID methodID",
+        "va_list args"
+      ]
+    },
+    {
+      "slot": 125,
+      "offset": 1000,
+      "name": "CallStaticCharMethodA",
+      "return_type": "jchar",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jmethodID methodID",
+        "const jvalue *args"
+      ]
+    },
+    {
+      "slot": 126,
+      "offset": 1008,
+      "name": "CallStaticShortMethod",
+      "return_type": "jshort",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jmethodID methodID",
+        "..."
+      ]
+    },
+    {
+      "slot": 127,
+      "offset": 1016,
+      "name": "CallStaticShortMethodV",
+      "return_type": "jshort",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jmethodID methodID",
+        "va_list args"
+      ]
+    },
+    {
+      "slot": 128,
+      "offset": 1024,
+      "name": "CallStaticShortMethodA",
+      "return_type": "jshort",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jmethodID methodID",
+        "const jvalue *args"
+      ]
+    },
+    {
+      "slot": 129,
+      "offset": 1032,
+      "name": "CallStaticIntMethod",
+      "return_type": "jint",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jmethodID methodID",
+        "..."
+      ]
+    },
+    {
+      "slot": 130,
+      "offset": 1040,
+      "name": "CallStaticIntMethodV",
+      "return_type": "jint",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jmethodID methodID",
+        "va_list args"
+      ]
+    },
+    {
+      "slot": 131,
+      "offset": 1048,
+      "name": "CallStaticIntMethodA",
+      "return_type": "jint",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jmethodID methodID",
+        "const jvalue *args"
+      ]
+    },
+    {
+      "slot": 132,
+      "offset": 1056,
+      "name": "CallStaticLongMethod",
+      "return_type": "jlong",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jmethodID methodID",
+        "..."
+      ]
+    },
+    {
+      "slot": 133,
+      "offset": 1064,
+      "name": "CallStaticLongMethodV",
+      "return_type": "jlong",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jmethodID methodID",
+        "va_list args"
+      ]
+    },
+    {
+      "slot": 134,
+      "offset": 1072,
+      "name": "CallStaticLongMethodA",
+      "return_type": "jlong",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jmethodID methodID",
+        "const jvalue *args"
+      ]
+    },
+    {
+      "slot": 135,
+      "offset": 1080,
+      "name": "CallStaticFloatMethod",
+      "return_type": "jfloat",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jmethodID methodID",
+        "..."
+      ]
+    },
+    {
+      "slot": 136,
+      "offset": 1088,
+      "name": "CallStaticFloatMethodV",
+      "return_type": "jfloat",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jmethodID methodID",
+        "va_list args"
+      ]
+    },
+    {
+      "slot": 137,
+      "offset": 1096,
+      "name": "CallStaticFloatMethodA",
+      "return_type": "jfloat",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jmethodID methodID",
+        "const jvalue *args"
+      ]
+    },
+    {
+      "slot": 138,
+      "offset": 1104,
+      "name": "CallStaticDoubleMethod",
+      "return_type": "jdouble",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jmethodID methodID",
+        "..."
+      ]
+    },
+    {
+      "slot": 139,
+      "offset": 1112,
+      "name": "CallStaticDoubleMethodV",
+      "return_type": "jdouble",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jmethodID methodID",
+        "va_list args"
+      ]
+    },
+    {
+      "slot": 140,
+      "offset": 1120,
+      "name": "CallStaticDoubleMethodA",
+      "return_type": "jdouble",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jmethodID methodID",
+        "const jvalue *args"
+      ]
+    },
+    {
+      "slot": 141,
+      "offset": 1128,
+      "name": "CallStaticVoidMethod",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass cls",
+        "jmethodID methodID",
+        "..."
+      ]
+    },
+    {
+      "slot": 142,
+      "offset": 1136,
+      "name": "CallStaticVoidMethodV",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass cls",
+        "jmethodID methodID",
+        "va_list args"
+      ]
+    },
+    {
+      "slot": 143,
+      "offset": 1144,
+      "name": "CallStaticVoidMethodA",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass cls",
+        "jmethodID methodID",
+        "const jvalue * args"
+      ]
+    },
+    {
+      "slot": 144,
+      "offset": 1152,
+      "name": "GetStaticFieldID",
+      "return_type": "jfieldID",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "const char *name",
+        "const char *sig"
+      ]
+    },
+    {
+      "slot": 145,
+      "offset": 1160,
+      "name": "GetStaticObjectField",
+      "return_type": "jobject",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jfieldID fieldID"
+      ]
+    },
+    {
+      "slot": 146,
+      "offset": 1168,
+      "name": "GetStaticBooleanField",
+      "return_type": "jboolean",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jfieldID fieldID"
+      ]
+    },
+    {
+      "slot": 147,
+      "offset": 1176,
+      "name": "GetStaticByteField",
+      "return_type": "jbyte",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jfieldID fieldID"
+      ]
+    },
+    {
+      "slot": 148,
+      "offset": 1184,
+      "name": "GetStaticCharField",
+      "return_type": "jchar",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jfieldID fieldID"
+      ]
+    },
+    {
+      "slot": 149,
+      "offset": 1192,
+      "name": "GetStaticShortField",
+      "return_type": "jshort",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jfieldID fieldID"
+      ]
+    },
+    {
+      "slot": 150,
+      "offset": 1200,
+      "name": "GetStaticIntField",
+      "return_type": "jint",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jfieldID fieldID"
+      ]
+    },
+    {
+      "slot": 151,
+      "offset": 1208,
+      "name": "GetStaticLongField",
+      "return_type": "jlong",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jfieldID fieldID"
+      ]
+    },
+    {
+      "slot": 152,
+      "offset": 1216,
+      "name": "GetStaticFloatField",
+      "return_type": "jfloat",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jfieldID fieldID"
+      ]
+    },
+    {
+      "slot": 153,
+      "offset": 1224,
+      "name": "GetStaticDoubleField",
+      "return_type": "jdouble",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jfieldID fieldID"
+      ]
+    },
+    {
+      "slot": 154,
+      "offset": 1232,
+      "name": "SetStaticObjectField",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jfieldID fieldID",
+        "jobject value"
+      ]
+    },
+    {
+      "slot": 155,
+      "offset": 1240,
+      "name": "SetStaticBooleanField",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jfieldID fieldID",
+        "jboolean value"
+      ]
+    },
+    {
+      "slot": 156,
+      "offset": 1248,
+      "name": "SetStaticByteField",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jfieldID fieldID",
+        "jbyte value"
+      ]
+    },
+    {
+      "slot": 157,
+      "offset": 1256,
+      "name": "SetStaticCharField",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jfieldID fieldID",
+        "jchar value"
+      ]
+    },
+    {
+      "slot": 158,
+      "offset": 1264,
+      "name": "SetStaticShortField",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jfieldID fieldID",
+        "jshort value"
+      ]
+    },
+    {
+      "slot": 159,
+      "offset": 1272,
+      "name": "SetStaticIntField",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jfieldID fieldID",
+        "jint value"
+      ]
+    },
+    {
+      "slot": 160,
+      "offset": 1280,
+      "name": "SetStaticLongField",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jfieldID fieldID",
+        "jlong value"
+      ]
+    },
+    {
+      "slot": 161,
+      "offset": 1288,
+      "name": "SetStaticFloatField",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jfieldID fieldID",
+        "jfloat value"
+      ]
+    },
+    {
+      "slot": 162,
+      "offset": 1296,
+      "name": "SetStaticDoubleField",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "jfieldID fieldID",
+        "jdouble value"
+      ]
+    },
+    {
+      "slot": 163,
+      "offset": 1304,
+      "name": "NewString",
+      "return_type": "jstring",
+      "arguments": [
+        "JNIEnv *env",
+        "const jchar *unicode",
+        "jsize len"
+      ]
+    },
+    {
+      "slot": 164,
+      "offset": 1312,
+      "name": "GetStringLength",
+      "return_type": "jsize",
+      "arguments": [
+        "JNIEnv *env",
+        "jstring str"
+      ]
+    },
+    {
+      "slot": 165,
+      "offset": 1320,
+      "name": "GetStringChars",
+      "return_type": "const jchar *",
+      "arguments": [
+        "JNIEnv *env",
+        "jstring str",
+        "jboolean *isCopy"
+      ]
+    },
+    {
+      "slot": 166,
+      "offset": 1328,
+      "name": "ReleaseStringChars",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jstring str",
+        "const jchar *chars"
+      ]
+    },
+    {
+      "slot": 167,
+      "offset": 1336,
+      "name": "NewStringUTF",
+      "return_type": "jstring",
+      "arguments": [
+        "JNIEnv *env",
+        "const char *utf"
+      ]
+    },
+    {
+      "slot": 168,
+      "offset": 1344,
+      "name": "GetStringUTFLength",
+      "return_type": "jsize",
+      "arguments": [
+        "JNIEnv *env",
+        "jstring str"
+      ]
+    },
+    {
+      "slot": 169,
+      "offset": 1352,
+      "name": "GetStringUTFChars",
+      "return_type": "const char*",
+      "arguments": [
+        "JNIEnv *env",
+        "jstring str",
+        "jboolean *isCopy"
+      ]
+    },
+    {
+      "slot": 170,
+      "offset": 1360,
+      "name": "ReleaseStringUTFChars",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jstring str",
+        "const char* chars"
+      ]
+    },
+    {
+      "slot": 171,
+      "offset": 1368,
+      "name": "GetArrayLength",
+      "return_type": "jsize",
+      "arguments": [
+        "JNIEnv *env",
+        "jarray array"
+      ]
+    },
+    {
+      "slot": 172,
+      "offset": 1376,
+      "name": "NewObjectArray",
+      "return_type": "jobjectArray",
+      "arguments": [
+        "JNIEnv *env",
+        "jsize len",
+        "jclass clazz",
+        "jobject init"
+      ]
+    },
+    {
+      "slot": 173,
+      "offset": 1384,
+      "name": "GetObjectArrayElement",
+      "return_type": "jobject",
+      "arguments": [
+        "JNIEnv *env",
+        "jobjectArray array",
+        "jsize index"
+      ]
+    },
+    {
+      "slot": 174,
+      "offset": 1392,
+      "name": "SetObjectArrayElement",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jobjectArray array",
+        "jsize index",
+        "jobject val"
+      ]
+    },
+    {
+      "slot": 175,
+      "offset": 1400,
+      "name": "NewBooleanArray",
+      "return_type": "jbooleanArray",
+      "arguments": [
+        "JNIEnv *env",
+        "jsize len"
+      ]
+    },
+    {
+      "slot": 176,
+      "offset": 1408,
+      "name": "NewByteArray",
+      "return_type": "jbyteArray",
+      "arguments": [
+        "JNIEnv *env",
+        "jsize len"
+      ]
+    },
+    {
+      "slot": 177,
+      "offset": 1416,
+      "name": "NewCharArray",
+      "return_type": "jcharArray",
+      "arguments": [
+        "JNIEnv *env",
+        "jsize len"
+      ]
+    },
+    {
+      "slot": 178,
+      "offset": 1424,
+      "name": "NewShortArray",
+      "return_type": "jshortArray",
+      "arguments": [
+        "JNIEnv *env",
+        "jsize len"
+      ]
+    },
+    {
+      "slot": 179,
+      "offset": 1432,
+      "name": "NewIntArray",
+      "return_type": "jintArray",
+      "arguments": [
+        "JNIEnv *env",
+        "jsize len"
+      ]
+    },
+    {
+      "slot": 180,
+      "offset": 1440,
+      "name": "NewLongArray",
+      "return_type": "jlongArray",
+      "arguments": [
+        "JNIEnv *env",
+        "jsize len"
+      ]
+    },
+    {
+      "slot": 181,
+      "offset": 1448,
+      "name": "NewFloatArray",
+      "return_type": "jfloatArray",
+      "arguments": [
+        "JNIEnv *env",
+        "jsize len"
+      ]
+    },
+    {
+      "slot": 182,
+      "offset": 1456,
+      "name": "NewDoubleArray",
+      "return_type": "jdoubleArray",
+      "arguments": [
+        "JNIEnv *env",
+        "jsize len"
+      ]
+    },
+    {
+      "slot": 183,
+      "offset": 1464,
+      "name": "GetBooleanArrayElements",
+      "return_type": "jboolean *",
+      "arguments": [
+        "JNIEnv *env",
+        "jbooleanArray array",
+        "jboolean *isCopy"
+      ]
+    },
+    {
+      "slot": 184,
+      "offset": 1472,
+      "name": "GetByteArrayElements",
+      "return_type": "jbyte *",
+      "arguments": [
+        "JNIEnv *env",
+        "jbyteArray array",
+        "jboolean *isCopy"
+      ]
+    },
+    {
+      "slot": 185,
+      "offset": 1480,
+      "name": "GetCharArrayElements",
+      "return_type": "jchar *",
+      "arguments": [
+        "JNIEnv *env",
+        "jcharArray array",
+        "jboolean *isCopy"
+      ]
+    },
+    {
+      "slot": 186,
+      "offset": 1488,
+      "name": "GetShortArrayElements",
+      "return_type": "jshort *",
+      "arguments": [
+        "JNIEnv *env",
+        "jshortArray array",
+        "jboolean *isCopy"
+      ]
+    },
+    {
+      "slot": 187,
+      "offset": 1496,
+      "name": "GetIntArrayElements",
+      "return_type": "jint *",
+      "arguments": [
+        "JNIEnv *env",
+        "jintArray array",
+        "jboolean *isCopy"
+      ]
+    },
+    {
+      "slot": 188,
+      "offset": 1504,
+      "name": "GetLongArrayElements",
+      "return_type": "jlong *",
+      "arguments": [
+        "JNIEnv *env",
+        "jlongArray array",
+        "jboolean *isCopy"
+      ]
+    },
+    {
+      "slot": 189,
+      "offset": 1512,
+      "name": "GetFloatArrayElements",
+      "return_type": "jfloat *",
+      "arguments": [
+        "JNIEnv *env",
+        "jfloatArray array",
+        "jboolean *isCopy"
+      ]
+    },
+    {
+      "slot": 190,
+      "offset": 1520,
+      "name": "GetDoubleArrayElements",
+      "return_type": "jdouble *",
+      "arguments": [
+        "JNIEnv *env",
+        "jdoubleArray array",
+        "jboolean *isCopy"
+      ]
+    },
+    {
+      "slot": 191,
+      "offset": 1528,
+      "name": "ReleaseBooleanArrayElements",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jbooleanArray array",
+        "jboolean *elems",
+        "jint mode"
+      ]
+    },
+    {
+      "slot": 192,
+      "offset": 1536,
+      "name": "ReleaseByteArrayElements",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jbyteArray array",
+        "jbyte *elems",
+        "jint mode"
+      ]
+    },
+    {
+      "slot": 193,
+      "offset": 1544,
+      "name": "ReleaseCharArrayElements",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jcharArray array",
+        "jchar *elems",
+        "jint mode"
+      ]
+    },
+    {
+      "slot": 194,
+      "offset": 1552,
+      "name": "ReleaseShortArrayElements",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jshortArray array",
+        "jshort *elems",
+        "jint mode"
+      ]
+    },
+    {
+      "slot": 195,
+      "offset": 1560,
+      "name": "ReleaseIntArrayElements",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jintArray array",
+        "jint *elems",
+        "jint mode"
+      ]
+    },
+    {
+      "slot": 196,
+      "offset": 1568,
+      "name": "ReleaseLongArrayElements",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jlongArray array",
+        "jlong *elems",
+        "jint mode"
+      ]
+    },
+    {
+      "slot": 197,
+      "offset": 1576,
+      "name": "ReleaseFloatArrayElements",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jfloatArray array",
+        "jfloat *elems",
+        "jint mode"
+      ]
+    },
+    {
+      "slot": 198,
+      "offset": 1584,
+      "name": "ReleaseDoubleArrayElements",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jdoubleArray array",
+        "jdouble *elems",
+        "jint mode"
+      ]
+    },
+    {
+      "slot": 199,
+      "offset": 1592,
+      "name": "GetBooleanArrayRegion",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jbooleanArray array",
+        "jsize start",
+        "jsize l",
+        "jboolean *buf"
+      ]
+    },
+    {
+      "slot": 200,
+      "offset": 1600,
+      "name": "GetByteArrayRegion",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jbyteArray array",
+        "jsize start",
+        "jsize len",
+        "jbyte *buf"
+      ]
+    },
+    {
+      "slot": 201,
+      "offset": 1608,
+      "name": "GetCharArrayRegion",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jcharArray array",
+        "jsize start",
+        "jsize len",
+        "jchar *buf"
+      ]
+    },
+    {
+      "slot": 202,
+      "offset": 1616,
+      "name": "GetShortArrayRegion",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jshortArray array",
+        "jsize start",
+        "jsize len",
+        "jshort *buf"
+      ]
+    },
+    {
+      "slot": 203,
+      "offset": 1624,
+      "name": "GetIntArrayRegion",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jintArray array",
+        "jsize start",
+        "jsize len",
+        "jint *buf"
+      ]
+    },
+    {
+      "slot": 204,
+      "offset": 1632,
+      "name": "GetLongArrayRegion",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jlongArray array",
+        "jsize start",
+        "jsize len",
+        "jlong *buf"
+      ]
+    },
+    {
+      "slot": 205,
+      "offset": 1640,
+      "name": "GetFloatArrayRegion",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jfloatArray array",
+        "jsize start",
+        "jsize len",
+        "jfloat *buf"
+      ]
+    },
+    {
+      "slot": 206,
+      "offset": 1648,
+      "name": "GetDoubleArrayRegion",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jdoubleArray array",
+        "jsize start",
+        "jsize len",
+        "jdouble *buf"
+      ]
+    },
+    {
+      "slot": 207,
+      "offset": 1656,
+      "name": "SetBooleanArrayRegion",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jbooleanArray array",
+        "jsize start",
+        "jsize l",
+        "const jboolean *buf"
+      ]
+    },
+    {
+      "slot": 208,
+      "offset": 1664,
+      "name": "SetByteArrayRegion",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jbyteArray array",
+        "jsize start",
+        "jsize len",
+        "const jbyte *buf"
+      ]
+    },
+    {
+      "slot": 209,
+      "offset": 1672,
+      "name": "SetCharArrayRegion",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jcharArray array",
+        "jsize start",
+        "jsize len",
+        "const jchar *buf"
+      ]
+    },
+    {
+      "slot": 210,
+      "offset": 1680,
+      "name": "SetShortArrayRegion",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jshortArray array",
+        "jsize start",
+        "jsize len",
+        "const jshort *buf"
+      ]
+    },
+    {
+      "slot": 211,
+      "offset": 1688,
+      "name": "SetIntArrayRegion",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jintArray array",
+        "jsize start",
+        "jsize len",
+        "const jint *buf"
+      ]
+    },
+    {
+      "slot": 212,
+      "offset": 1696,
+      "name": "SetLongArrayRegion",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jlongArray array",
+        "jsize start",
+        "jsize len",
+        "const jlong *buf"
+      ]
+    },
+    {
+      "slot": 213,
+      "offset": 1704,
+      "name": "SetFloatArrayRegion",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jfloatArray array",
+        "jsize start",
+        "jsize len",
+        "const jfloat *buf"
+      ]
+    },
+    {
+      "slot": 214,
+      "offset": 1712,
+      "name": "SetDoubleArrayRegion",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jdoubleArray array",
+        "jsize start",
+        "jsize len",
+        "const jdouble *buf"
+      ]
+    },
+    {
+      "slot": 215,
+      "offset": 1720,
+      "name": "RegisterNatives",
+      "return_type": "jint",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz",
+        "const JNINativeMethod *methods",
+        "jint nMethods"
+      ]
+    },
+    {
+      "slot": 216,
+      "offset": 1728,
+      "name": "UnregisterNatives",
+      "return_type": "jint",
+      "arguments": [
+        "JNIEnv *env",
+        "jclass clazz"
+      ]
+    },
+    {
+      "slot": 217,
+      "offset": 1736,
+      "name": "MonitorEnter",
+      "return_type": "jint",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj"
+      ]
+    },
+    {
+      "slot": 218,
+      "offset": 1744,
+      "name": "MonitorExit",
+      "return_type": "jint",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj"
+      ]
+    },
+    {
+      "slot": 219,
+      "offset": 1752,
+      "name": "GetJavaVM",
+      "return_type": "jint",
+      "arguments": [
+        "JNIEnv *env",
+        "JavaVM **vm"
+      ]
+    },
+    {
+      "slot": 220,
+      "offset": 1760,
+      "name": "GetStringRegion",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jstring str",
+        "jsize start",
+        "jsize len",
+        "jchar *buf"
+      ]
+    },
+    {
+      "slot": 221,
+      "offset": 1768,
+      "name": "GetStringUTFRegion",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jstring str",
+        "jsize start",
+        "jsize len",
+        "char *buf"
+      ]
+    },
+    {
+      "slot": 222,
+      "offset": 1776,
+      "name": "GetPrimitiveArrayCritical",
+      "return_type": "void *",
+      "arguments": [
+        "JNIEnv *env",
+        "jarray array",
+        "jboolean *isCopy"
+      ]
+    },
+    {
+      "slot": 223,
+      "offset": 1784,
+      "name": "ReleasePrimitiveArrayCritical",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jarray array",
+        "void *carray",
+        "jint mode"
+      ]
+    },
+    {
+      "slot": 224,
+      "offset": 1792,
+      "name": "GetStringCritical",
+      "return_type": "const jchar *",
+      "arguments": [
+        "JNIEnv *env",
+        "jstring string",
+        "jboolean *isCopy"
+      ]
+    },
+    {
+      "slot": 225,
+      "offset": 1800,
+      "name": "ReleaseStringCritical",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jstring string",
+        "const jchar *cstring"
+      ]
+    },
+    {
+      "slot": 226,
+      "offset": 1808,
+      "name": "NewWeakGlobalRef",
+      "return_type": "jweak",
+      "arguments": [
+        "JNIEnv *env",
+        "jobject obj"
+      ]
+    },
+    {
+      "slot": 227,
+      "offset": 1816,
+      "name": "DeleteWeakGlobalRef",
+      "return_type": "void",
+      "arguments": [
+        "JNIEnv *env",
+        "jweak ref"
+      ]
+    },
+    {
+      "slot": 228,
+      "offset": 1824,
+      "name": "ExceptionCheck",
+      "return_type": "jboolean",
+      "arguments": [
+        "JNIEnv *env"
+      ]
+    },
+    {
+      "slot": 229,
+      "offset": 1832,
+      "name": "NewDirectByteBuffer",
+      "return_type": "jobject",
+      "arguments": [
+        "JNIEnv* env",
+        "void* address",
+        "jlong capacity"
+      ]
+    },
+    {
+      "slot": 230,
+      "offset": 1840,
+      "name": "GetDirectBufferAddress",
+      "return_type": "void*",
+      "arguments": [
+        "JNIEnv* env",
+        "jobject buf"
+      ]
+    },
+    {
+      "slot": 231,
+      "offset": 1848,
+      "name": "GetDirectBufferCapacity",
+      "return_type": "jlong",
+      "arguments": [
+        "JNIEnv* env",
+        "jobject buf"
+      ]
+    },
+    {
+      "slot": 232,
+      "offset": 1856,
+      "name": "GetObjectRefType",
+      "return_type": "jobjectRefType",
+      "arguments": [
+        "JNIEnv* env",
+        "jobject obj"
+      ]
+    },
+    {
+      "slot": 233,
+      "offset": 1864,
+      "name": "GetModule",
+      "return_type": "jobject",
+      "arguments": [
+        "JNIEnv* env",
+        "jclass clazz"
+      ]
+    },
+    {
+      "slot": 234,
+      "offset": 1872,
+      "name": "IsVirtualThread",
+      "return_type": "jboolean",
+      "arguments": [
+        "JNIEnv* env",
+        "jobject obj"
+      ]
+    },
+    {
+      "slot": 235,
+      "offset": 1880,
+      "name": "GetStringUTFLengthAsLong",
+      "return_type": "jlong",
+      "arguments": [
+        "JNIEnv *env",
+        "jstring str"
+      ]
+    }
+  ],
+  "natives": [
+    {
+      "class": "pienz/runtime/context_menu/h0cd53ad19aa4b11590423a507d3986b2161ed58e0e46a9afb7b16c46f198dc7d/ContextMenuBridge",
+      "name": "nativeAvailable",
+      "descriptor": "(IILse/krka/kahlua/vm/KahluaTable;Ljava/lang/Object;Ljava/lang/Object;Z)[[Ljava/lang/Object;",
+      "address": "26cf740c0",
+      "return_type": "jobjectArray",
+      "argument_types": [
+        "JNIEnv *",
+        "jclass",
+        "jint",
+        "jint",
+        "jobject",
+        "jobject",
+        "jobject",
+        "jboolean"
+      ]
+    },
+    {
+      "class": "pienz/runtime/context_menu/h0cd53ad19aa4b11590423a507d3986b2161ed58e0e46a9afb7b16c46f198dc7d/ContextMenuBridge",
+      "name": "nativeBegin",
+      "descriptor": "(IIILse/krka/kahlua/vm/KahluaTable;Ljava/lang/Object;Ljava/lang/Object;ZLjava/lang/Object;)V",
+      "address": "26cf72a80",
+      "return_type": "void",
+      "argument_types": [
+        "JNIEnv *",
+        "jclass",
+        "jint",
+        "jint",
+        "jint",
+        "jobject",
+        "jobject",
+        "jobject",
+        "jboolean",
+        "jobject"
+      ]
+    },
+    {
+      "class": "pienz/runtime/context_menu/h0cd53ad19aa4b11590423a507d3986b2161ed58e0e46a9afb7b16c46f198dc7d/ContextMenuBridge",
+      "name": "nativeInvoke",
+      "descriptor": "(IIILse/krka/kahlua/vm/KahluaTable;Ljava/lang/Object;Ljava/lang/Object;ZLjava/lang/String;)V",
+      "address": "26cf73920",
+      "return_type": "void",
+      "argument_types": [
+        "JNIEnv *",
+        "jclass",
+        "jint",
+        "jint",
+        "jint",
+        "jobject",
+        "jobject",
+        "jobject",
+        "jboolean",
+        "jstring"
+      ]
+    }
+  ]
+}

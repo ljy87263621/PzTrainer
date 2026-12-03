@@ -11,7 +11,7 @@ $tests = Join-Path $repoRoot 'obj\extension-tests'
 New-Item -ItemType Directory -Force -Path $tests | Out-Null
 $classpath = (Join-Path $GameRoot 'projectzomboid.jar') + ';' + (Join-Path $repoRoot 'trainer\src\runtime\resources\pztrainer-lua-bridge.jar')
 $classpath += ';' + (Join-Path $repoRoot 'trainer\src\runtime\resources\pztrainer-player-overrides.jar')
-& (Join-Path $JdkRoot 'bin\javac.exe') -encoding UTF-8 -cp $classpath -d $tests (Join-Path $repoRoot 'trainer\tests\CharacterCreationTest.java') (Join-Path $repoRoot 'trainer\tests\ExtensionAccessTest.java') (Join-Path $repoRoot 'trainer\tests\VehiclePhysicsStateTest.java') (Join-Path $repoRoot 'trainer\tests\PlayerOverridesTest.java')
+& (Join-Path $JdkRoot 'bin\javac.exe') -encoding UTF-8 -cp $classpath -d $tests (Join-Path $repoRoot 'trainer\tests\CharacterCreationTest.java') (Join-Path $repoRoot 'trainer\tests\ExtensionAccessTest.java') (Join-Path $repoRoot 'trainer\tests\CorpseRemovalContractTest.java') (Join-Path $repoRoot 'trainer\tests\VehiclePhysicsStateTest.java') (Join-Path $repoRoot 'trainer\tests\PlayerOverridesTest.java')
 if ($LASTEXITCODE -ne 0) { throw 'Character creation test compilation failed.' }
 & (Join-Path $JdkRoot 'bin\java.exe') -cp ($tests + ';' + $classpath) pztrainer.extensions.VehiclePhysicsStateTest
 if ($LASTEXITCODE -ne 0) { throw 'Vehicle physics state tests failed.' }
@@ -21,6 +21,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Player override tests failed.' }
 if ($LASTEXITCODE -ne 0) { throw 'Player override JVM integration failed.' }
 & (Join-Path $JdkRoot 'bin\java.exe') -cp ($tests + ';' + $classpath) pztrainer.extensions.ExtensionAccessTest
 if ($LASTEXITCODE -ne 0) { throw 'Extension session access tests failed.' }
+& (Join-Path $JdkRoot 'bin\java.exe') -cp ($tests + ';' + $classpath) pztrainer.extensions.CorpseRemovalContractTest
+if ($LASTEXITCODE -ne 0) { throw 'PienZ corpse removal contract tests failed.' }
 Push-Location $GameRoot
 try {
     & (Join-Path $JdkRoot 'bin\java.exe') -cp ($tests + ';' + $classpath) CharacterCreationTest (Join-Path $repoRoot 'trainer\src\java\pztrainer\extensions\character_creation.lua') (Join-Path $repoRoot 'trainer\tests\character_creation_test.lua')

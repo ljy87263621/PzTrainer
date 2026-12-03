@@ -1,6 +1,6 @@
 # PienZ 兼容迁移验证记录
 
-2026-10-18；基线 `0964e002200b0a746f788e269db374a5541aedcb`，开发线 `codex/pienz-compatible`，集成目标 `beta`。范围见 [覆盖表](../PIENZ_COMPATIBILITY.md)。
+2026-10-18；基线 `0964e002200b0a746f788e269db374a5541aedcb`，开发线 `codex/pienz-compatible`，集成目标 `beta`。这是一份历史 Lua 兼容性验证记录，原覆盖表已归档至 [旧版兼容记录](../archive/2026-10-18-pienz-lua/PIENZ_COMPATIBILITY.md)。当前生产状态以 [PienZ 原生迁移](../PIENZ_NATIVE_MIGRATION.md) 为准。
 
 ## 实际验证
 

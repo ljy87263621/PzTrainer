@@ -17,7 +17,7 @@ import zombie.iso.IsoWorld;
 import zombie.network.GameClient;
 import zombie.network.GameServer;
 import zombie.network.PacketTypes.PacketType;
-import zombie.network.fields.character.PlayerID;
+import zombie.network.fields.character.ConnectionPlayer;
 import zombie.network.packets.FishingActionPacket;
 
 /** A single-use update of an existing, permission-authorized vanilla fishing action. */
@@ -26,7 +26,7 @@ final class FishingPacketAdapter {
     private static final class Fields {
         static final Class<?> ACTION = FishingAction.class.getSuperclass();
         static final Field ACTIONS=field(ActionManager.class,"actions"), ID=field(ACTION,"id"),
-            PLAYER=field(ACTION,"playerId"), STATE=field(ACTION,"state"),
+            PLAYER=field(ACTION,"player"), STATE=field(ACTION,"state"),
             FISH=field(FishingAction.class,"currentFish"), ITEM=field(FishingAction.class,"currentFishItem"),
             CATCH=field(FishingAction.class,"catchFishStarted");
     }
@@ -36,7 +36,7 @@ final class FishingPacketAdapter {
     }
     static void verifyLayout() {
         if (Fields.ID.getType()!=byte.class || !Collection.class.isAssignableFrom(Fields.ACTIONS.getType())
-            || Fields.PLAYER.getType()!=PlayerID.class || Fields.STATE.getType()!=TransactionState.class
+            || Fields.PLAYER.getType()!=ConnectionPlayer.class || Fields.STATE.getType()!=TransactionState.class
             || Fields.FISH.getType()!=KahluaTable.class || Fields.ITEM.getType()!=InventoryItem.class || Fields.CATCH.getType()!=boolean.class)
             throw new IllegalStateException("Fishing API layout changed");
     }
@@ -59,7 +59,7 @@ final class FishingPacketAdapter {
         byte id=(byte)number.intValue();FishingAction found=null;int scanned=0;
         for (Object candidate:actions()) {
             if (++scanned>4096) throw new IllegalStateException("Fishing action scan limit");
-            if (candidate instanceof FishingAction a && Fields.ID.getByte(a)==id && ((PlayerID)Fields.PLAYER.get(a)).getPlayer()==p) {
+            if (candidate instanceof FishingAction a && Fields.ID.getByte(a)==id && ((ConnectionPlayer)Fields.PLAYER.get(a)).getPlayer()==p) {
                 if (found!=null) throw new IllegalStateException("Ambiguous fishing action");found=a;
             }
         }
@@ -82,7 +82,7 @@ final class FishingPacketAdapter {
             || !(t.bobber.rawget("sq") instanceof IsoGridSquare square)
             || IsoWorld.instance.getCell().getGridSquare(square.getX(),square.getY(),square.getZ())!=square
             || !actions().contains(t.action) || Fields.ID.getByte(t.action)!=t.id
-            || ((PlayerID)Fields.PLAYER.get(t.action)).getPlayer()!=t.player) throw new IllegalStateException("Fishing session changed");
+            || ((ConnectionPlayer)Fields.PLAYER.get(t.action)).getPlayer()!=t.player) throw new IllegalStateException("Fishing session changed");
     }
     static String status(Ticket t) throws ReflectiveOperationException {
         validate(t);return ((TransactionState)Fields.STATE.get(t.action)).name();

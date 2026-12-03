@@ -98,7 +98,8 @@ final class ZombieTools {
             var network = zombie.getNetworkCharacterAI();
             network.targetX = zombie.realx = zombie.getX();
             network.targetY = zombie.realy = zombie.getY();
-            network.targetZ = zombie.realz = (byte)zombie.getZi();
+            zombie.realz = zombie.getZ();
+            network.targetZ = zombie.getZi();
             packet.sendQueue.add(zombie);
         }
         var sent = new HashSet<>(packet.sendQueue);

@@ -10,7 +10,6 @@
 #include "bridge/player_movement_bridge.hpp"
 #include "bridge/player_teleport_bridge.hpp"
 #include "bridge/player_resource_bridge.hpp"
-#include "bridge/farming_mode_bridge.hpp"
 #include "bridge/free_build_bridge.hpp"
 #include "bridge/multi_hit_bridge.hpp"
 #include "bridge/packet_audit.hpp"
@@ -41,10 +40,18 @@ void DrawCharacterStatus() {
         bridge::GetMultiHitStatus();
     const bridge::FreeBuildStatus& free_build_status =
         bridge::GetFreeBuildStatus();
-    const bridge::FarmingModeStatus& farming_mode_status =
-        bridge::GetFarmingModeStatus();
     const bridge::TimedActionStatus& timed_action_status =
         bridge::GetTimedActionStatus();
+    const auto show_online_stat_hint = [&condition_status]() {
+        if (!condition_status.multiplayer || !ImGui::IsItemHovered()) return;
+        components::RoundedTooltip(
+            condition_status.server_stat_sync_available
+                ? settings::Translate(
+                    "联机属性使用原版同步链路；服务器仍会最终校验并可能回写。")
+                : settings::Translate(
+                    "当前角色没有可用的服务器属性同步路径，修改可能只在本地生效。")
+        );
+    };
 
     ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(6.0f, 0.0f));
     if (!ImGui::BeginTable(
@@ -72,7 +79,12 @@ void DrawCharacterStatus() {
                 "无敌模式", &invincibility, false)) {
             bridge::SetInvincibilityEnabled(invincibility);
         }
-        if (ImGui::IsItemHovered()) components::RoundedTooltip(status.invincibility_message.c_str());
+        if (ImGui::IsItemHovered()) {
+            components::RoundedTooltip(
+                settings::Translate(
+                    "联机无敌必须在连接服务器前开启；已连接后需断开并重新连接，服务器确认后才生效。")
+            );
+        }
     } else {
         components::CompactDisabledToggleRow(
             "无敌模式", status.invincibility_enabled,
@@ -122,10 +134,11 @@ void DrawCharacterStatus() {
         if (components::CompactToggleRow("无疲劳", &fatigue_protection)) {
             bridge::SetFatigueProtectionEnabled(fatigue_protection);
         }
+        show_online_stat_hint();
     } else {
         components::CompactDisabledToggleRow(
             "无疲劳", false,
-            "当前玩家角色缺少 CanModifyBodyStats；游戏内管理员菜单也不会发送该属性同步。"
+            "当前会话没有可用的服务器属性同步路径。"
         );
     }
     if (condition_status.panic_available) {
@@ -133,10 +146,11 @@ void DrawCharacterStatus() {
         if (components::CompactToggleRow("无恐慌", &panic_protection)) {
             bridge::SetPanicProtectionEnabled(panic_protection);
         }
+        show_online_stat_hint();
     } else {
         components::CompactDisabledToggleRow(
             "无恐慌", false,
-            "当前玩家角色缺少 CanModifyBodyStats；游戏内管理员菜单也不会发送该属性同步。"
+            "当前会话没有可用的服务器属性同步路径。"
         );
     }
     if (condition_status.hunger_available) {
@@ -144,16 +158,23 @@ void DrawCharacterStatus() {
         if (components::CompactToggleRow("无饥饿", &hunger_protection)) {
             bridge::SetHungerProtectionEnabled(hunger_protection);
         }
+        show_online_stat_hint();
     } else {
         components::CompactDisabledToggleRow(
             "无饥饿", false,
-            "当前玩家角色缺少 CanModifyBodyStats；游戏内管理员菜单也不会发送该属性同步。"
+            "当前会话没有可用的服务器属性同步路径。"
         );
     }
     if (condition_status.thirst_available) {
         bool thirst_protection = condition_status.thirst_enabled;
         if (components::CompactToggleRow("无口渴", &thirst_protection)) {
             bridge::SetThirstProtectionEnabled(thirst_protection);
+        }
+        if (condition_status.multiplayer && ImGui::IsItemHovered()) {
+            components::RoundedTooltip(
+                settings::Translate(
+                    "联机无口渴优先使用原版 Drink 提交，不依赖 CanModifyBodyStats；服务器仍可回写最终值。")
+            );
         }
     } else {
         components::CompactDisabledToggleRow(
@@ -165,6 +186,7 @@ void DrawCharacterStatus() {
         if (components::CompactToggleRow("移除负面心情", &negative_moodles)) {
             bridge::SetNegativeMoodlesProtectionEnabled(negative_moodles);
         }
+        show_online_stat_hint();
         if (ImGui::IsItemHovered()) {
             components::RoundedTooltip(
                 "只清理可编辑的负面角色属性；不会修改体温、负重或实际伤口。");
@@ -172,7 +194,7 @@ void DrawCharacterStatus() {
     } else {
         components::CompactDisabledToggleRow(
             "移除负面心情", false,
-            "当前玩家角色缺少 CanModifyBodyStats；游戏内管理员菜单也不会发送该属性同步。"
+            "当前会话没有可用的服务器属性同步路径。"
         );
     }
     if (condition_status.infection_immunity_available) {
@@ -294,16 +316,6 @@ void DrawCharacterStatus() {
             "不刷物品，也不伪造背包材料。仅允许占地 1 格、只生成 1 个结构的建筑免费构建；多格、多层、窗户或复合结构会生成实体幽灵且不可正常拆除，因此会直接禁止构建。无需管理权限。"
         );
     }
-    bool farming_mode = farming_mode_status.enabled;
-    if (components::CompactToggleRow(
-            "作物耕种模式", &farming_mode, false)) {
-        bridge::SetFarmingModeEnabled(farming_mode);
-    }
-    if (ImGui::IsItemHovered()) {
-        components::RoundedTooltip(
-            "启用原版农业调试菜单，可催熟、补满水分并调整作物状态。请求由服务器农业系统执行；普通账号无需管理权限，不会在背包中刷出种子、工具或水。"
-        );
-    }
     if (timed_action_status.available) {
         bool timed_action = timed_action_status.enabled;
         if (components::CompactToggleRow(
@@ -329,10 +341,6 @@ void DrawCharacterStatus() {
         (free_build_status.enabled && !free_build_status.applied)) {
         ImGui::TextDisabled(
             "%s", settings::Translate(free_build_status.message.c_str()));
-    }
-    if (farming_mode_status.enabled && !farming_mode_status.applied) {
-        ImGui::TextDisabled(
-            "%s", settings::Translate(farming_mode_status.message.c_str()));
     }
     if (timed_action_status.enabled && !timed_action_status.applied) {
         ImGui::TextDisabled(

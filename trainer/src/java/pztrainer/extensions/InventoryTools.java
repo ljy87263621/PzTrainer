@@ -73,6 +73,37 @@ final class InventoryTools {
         return visit(root, water, seen, 0, new int[]{0});
     }
 
+    static int fillFluid(IsoPlayer player, String fluidName) {
+        if (fluidName == null || fluidName.length() == 0 || fluidName.length() > 64)
+            throw new IllegalArgumentException("液体名称无效");
+        Fluid fluid = Fluid.Get(fluidName);
+        if (fluid == null) throw new IllegalArgumentException("未知液体：" + fluidName);
+        Set<ItemContainer> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        return fillFluid(player.getInventory(), fluid, seen, 0, new int[]{0});
+    }
+
+    private static int fillFluid(ItemContainer root, Fluid fluid, Set<ItemContainer> seen,
+                                 int depth, int[] visited) {
+        if (root == null || !seen.add(root)) return 0;
+        if (depth > 16) throw new IllegalStateException("背包嵌套超过 16 层");
+        int changed = 0;
+        for (InventoryItem item : root.getItems()) {
+            if (++visited[0] > 4096) throw new IllegalStateException("背包物品超过 4096 件，已停止");
+            var container = item.getFluidContainer();
+            if (container != null && !container.isFull() && container.canAddFluid(fluid)) {
+                float amount = container.getCapacity() - container.getAmount();
+                if (amount > 0.0f) {
+                    container.addFluid(fluid, amount);
+                    if (GameClient.client) item.syncItemFields();
+                    changed++;
+                }
+            }
+            if (item instanceof InventoryContainer bag)
+                changed += fillFluid(bag.getInventory(), fluid, seen, depth + 1, visited);
+        }
+        return changed;
+    }
+
     private static int visit(ItemContainer root, boolean water, Set<ItemContainer> seen, int depth, int[] visited) {
         if (root == null || !seen.add(root)) return 0;
         if (depth > 16) throw new IllegalStateException("背包嵌套超过 16 层");

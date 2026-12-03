@@ -5,6 +5,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 
 #include "features/aim/aim_settings.hpp"
 #include "settings/localization.hpp"
@@ -230,6 +231,17 @@ void DrawLegitSettings(AimSettings& settings, LegitWeaponSettings* preset) {
 
     ImGui::EndTable();
     ImGui::PopStyleVar();
+
+    ImGui::Dummy(ImVec2(0.0f, 8.0f));
+    components::SectionLabel("Legit 瞄准部位");
+    ImGui::Dummy(ImVec2(0.0f, 3.0f));
+    components::BeginCompactCard(
+        "LegitTargetPointsCard", nullptr, ImVec2(0.0f, 0.0f));
+    ImGui::TextDisabled(
+        "%s", settings::Translate("点击 3D 模型上的部位切换目标；至少保留一个部位。"));
+    ImGui::Dummy(ImVec2(0.0f, 4.0f));
+    DrawAimTargetSelector(ImVec2(0.0f, 300.0f), &preset->target_points);
+    components::EndCard();
 }
 
 void DrawRageSettings(AimSettings& settings, RageWeaponSettings* preset,
@@ -366,6 +378,10 @@ void DrawAimbotPage(AimbotPage page) {
     }
     LegitWeaponSettings& preset = settings.legit_presets[
         static_cast<std::size_t>(settings.selected_legit_weapon)];
+    if (preset.target_points == 0) {
+        preset.target_points = static_cast<std::uint32_t>(
+            features::aim::TargetPoint::Head);
+    }
     DrawLegitSettings(settings, &preset);
 }
 

@@ -65,6 +65,7 @@
 #include "ui/menu_startup_animation.hpp"
 #include "ui/teleport_cooldown_overlay.hpp"
 #include "ui/trainer_menu.hpp"
+#include "ui/pienz_page.hpp"
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(
     HWND hwnd,
@@ -208,7 +209,7 @@ LRESULT CALLBACK WindowProcedure(HWND hwnd, UINT message, WPARAM wparam, LPARAM 
         return 0;
     }
 
-    if (g_imgui_initialized && g_menu_visible.load() &&
+    if (g_imgui_initialized && (g_menu_visible.load() || ui::IsPlayerListOverlayOpen()) &&
         ui::MenuStartupAnimationComplete() &&
         ui::MenuBurnRevealComplete()) {
         ImGui_ImplWin32_WndProcHandler(hwnd, message, wparam, lparam);
@@ -219,7 +220,7 @@ LRESULT CALLBACK WindowProcedure(HWND hwnd, UINT message, WPARAM wparam, LPARAM 
                 : DefWindowProcA(hwnd, message, wparam, lparam);
         }
         if ((io.WantCaptureMouse && IsMouseMessage(message)) ||
-            (io.WantCaptureKeyboard && IsKeyboardMessage(message))) {
+            (g_menu_visible.load() && io.WantCaptureKeyboard && IsKeyboardMessage(message))) {
             return 0;
         }
     }
@@ -811,6 +812,7 @@ BOOL WINAPI HookedSwapBuffers(HDC device_context) {
         bridge::DrawLuaUi();
         ui::DrawMenuBurnReveal(ui::GetTrainerMenuLayout());
         ui::DrawMenuStartupAnimation();
+        ui::DrawPlayerListOverlay(frame);
 
         ImGui::Render();
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());

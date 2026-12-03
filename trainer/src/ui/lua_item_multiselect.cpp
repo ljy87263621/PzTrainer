@@ -32,16 +32,23 @@ bool IsSelected(
         selected_items.end();
 }
 
+void NormalizeSelection(std::vector<std::string>& selected_items) {
+    std::sort(selected_items.begin(), selected_items.end());
+    selected_items.erase(
+        std::unique(selected_items.begin(), selected_items.end()),
+        selected_items.end());
+}
+
 void ToggleSelection(
     std::vector<std::string>& selected_items, const std::string& full_type) {
     const auto found = std::find(
         selected_items.begin(), selected_items.end(), full_type);
     if (found == selected_items.end()) {
         selected_items.push_back(full_type);
-        std::sort(selected_items.begin(), selected_items.end());
     } else {
         selected_items.erase(found);
     }
+    NormalizeSelection(selected_items);
 }
 
 void DrawItemIcon(
@@ -77,6 +84,7 @@ bool DrawLuaItemMultiSelect(
     const char* label, std::vector<std::string>& selected_items,
     std::string& search) {
     bool changed = false;
+    NormalizeSelection(selected_items);
     ImGui::PushID(label);
     ImGui::TextUnformatted(label);
 
@@ -145,22 +153,33 @@ bool DrawLuaItemMultiSelect(
                 ImGui::PushID(item.full_type.c_str());
                 const bool selected = IsSelected(selected_items, item.full_type);
                 const ImVec2 row_minimum = ImGui::GetCursorScreenPos();
-                if (ImGui::Selectable(
-                        "##LuaItem", selected,
-                        ImGuiSelectableFlags_NoAutoClosePopups,
-                        ImVec2(0.0f, 42.0f))) {
+                const ImVec2 row_size(
+                    ImGui::GetContentRegionAvail().x, 42.0f);
+                // Selectable closes or loses the popup hit target when the
+                // custom row draw list overlaps it. Use an explicit hit box
+                // and keep the popup open while toggling the backing vector.
+                ImGui::InvisibleButton("##LuaItemHit", row_size);
+                const bool row_hovered = ImGui::IsItemHovered();
+                if (ImGui::IsItemClicked(ImGuiMouseButton_Left)) {
                     ToggleSelection(selected_items, item.full_type);
                     changed = true;
+                }
+                const ImVec2 row_maximum = ImGui::GetItemRectMax();
+                ImDrawList* draw = ImGui::GetWindowDrawList();
+                if (selected || row_hovered) {
+                    const ImU32 row_color = selected
+                        ? ImGui::GetColorU32(ImVec4(0.12f, 0.30f, 0.42f, 0.78f))
+                        : ImGui::GetColorU32(ImVec4(0.12f, 0.15f, 0.20f, 0.72f));
+                    draw->AddRectFilled(row_minimum, row_maximum, row_color, 5.0f);
                 }
                 const ImVec2 icon_minimum(
                     row_minimum.x + 5.0f, row_minimum.y + 4.0f);
                 DrawItemIcon(
                     item, icon_minimum,
                     ImVec2(icon_minimum.x + 34.0f, icon_minimum.y + 34.0f));
-                ImDrawList* draw = ImGui::GetWindowDrawList();
                 draw->PushClipRect(
                     ImVec2(row_minimum.x + 46.0f, row_minimum.y),
-                    ImVec2(ImGui::GetItemRectMax().x - 30.0f,
+                    ImVec2(row_maximum.x - 30.0f,
                            row_minimum.y + 42.0f),
                     true);
                 draw->AddText(
@@ -174,7 +193,7 @@ bool DrawLuaItemMultiSelect(
                 draw->PopClipRect();
                 if (selected) {
                     draw->AddText(
-                        ImVec2(ImGui::GetItemRectMax().x - 22.0f,
+                        ImVec2(row_maximum.x - 22.0f,
                                row_minimum.y + 11.0f),
                         ImGui::GetColorU32(ImVec4(0.30f, 0.78f, 1.0f, 1.0f)),
                         "\xE2\x9C\x93");

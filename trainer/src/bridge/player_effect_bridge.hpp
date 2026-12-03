@@ -44,6 +44,8 @@ struct PlayerEffectStatus {
     bool initialized = false;
     bool player_ready = false;
     bool server_stat_sync_available = false;
+    bool server_stat_sync_via_capability = false;
+    bool server_stat_change_packet_available = false;
     std::string message = "等待玩家对象";
     std::vector<PlayerEffectEntry> entries;
 };

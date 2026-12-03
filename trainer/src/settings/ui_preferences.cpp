@@ -5,8 +5,11 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <fstream>
+#include <sstream>
 #include <string>
+#include <tuple>
 
 namespace pztrainer::settings {
 namespace {
@@ -20,6 +23,7 @@ bool g_initialized = false;
 std::string g_default_configuration;
 bool g_safe_mode_enabled = true;
 std::atomic_int g_menu_hotkey{VK_INSERT};
+PlayerListPreferences g_player_list;
 
 bool IsAllowedMenuHotkey(int virtual_key) {
     if (virtual_key <= 0 || virtual_key > 0xFF) return false;
@@ -113,6 +117,27 @@ void InitializeUiPreferences(const std::filesystem::path& root) {
                 g_default_configuration = value;
             } else if (key == "safe_mode") {
                 g_safe_mode_enabled = std::stoi(value) != 0;
+            } else if (key == "player_list") {
+                PlayerListPreferences parsed;
+                unsigned int flags = 0;
+                std::istringstream fields(value);
+                if (fields >> flags >> parsed.x >> parsed.y >> parsed.width >> parsed.height &&
+                    flags <= 255 && std::isfinite(parsed.x) && std::isfinite(parsed.y) &&
+                    std::isfinite(parsed.width) && std::isfinite(parsed.height)) {
+                    parsed.open = (flags & 1) != 0;
+                    parsed.topmost = (flags & 2) != 0;
+                    parsed.show_distance = (flags & 4) != 0;
+                    parsed.show_direction = (flags & 8) != 0;
+                    parsed.show_source = (flags & 16) != 0;
+                    parsed.show_players = (flags & 32) != 0;
+                    parsed.show_admins = (flags & 64) != 0;
+                    parsed.sort_ascending = (flags & 128) != 0;
+                    parsed.x = std::clamp(parsed.x, 0.0f, 16384.0f);
+                    parsed.y = std::clamp(parsed.y, 0.0f, 16384.0f);
+                    parsed.width = std::clamp(parsed.width, 320.0f, 1600.0f);
+                    parsed.height = std::clamp(parsed.height, 180.0f, 1200.0f);
+                    g_player_list = parsed;
+                }
             } else if (key == "menu_hotkey") {
                 const int virtual_key = std::stoi(value);
                 if (IsAllowedMenuHotkey(virtual_key)) {
@@ -253,6 +278,13 @@ bool SaveUiPreferences(std::string& error) {
     output << "safe_mode=" << (g_safe_mode_enabled ? 1 : 0) << '\n';
     output << "menu_hotkey=" << g_menu_hotkey.load() << '\n';
     output << "default_configuration=" << g_default_configuration << '\n';
+    const unsigned int player_list_flags = (g_player_list.open ? 1 : 0) |
+        (g_player_list.topmost ? 2 : 0) | (g_player_list.show_distance ? 4 : 0) |
+        (g_player_list.show_direction ? 8 : 0) | (g_player_list.show_source ? 16 : 0) |
+        (g_player_list.show_players ? 32 : 0) | (g_player_list.show_admins ? 64 : 0) |
+        (g_player_list.sort_ascending ? 128 : 0);
+    output << "player_list=" << player_list_flags << ' ' << g_player_list.x << ' '
+           << g_player_list.y << ' ' << g_player_list.width << ' ' << g_player_list.height << '\n';
     if (!output) {
         output.close();std::filesystem::remove(temporary,filesystem_error);
         error = "Unable to write preferences file.";
@@ -267,6 +299,16 @@ bool SaveUiPreferences(std::string& error) {
 
 std::uint64_t UiPreferencesRevision() {
     return g_revision;
+}
+
+PlayerListPreferences& GetPlayerListPreferences() { return g_player_list; }
+
+bool PlayerListPreferences::operator==(const PlayerListPreferences& other) const {
+    return std::tie(open, topmost, show_distance, show_direction, show_source,
+                    show_players, show_admins, sort_ascending, x, y, width, height) ==
+           std::tie(other.open, other.topmost, other.show_distance, other.show_direction, other.show_source,
+                    other.show_players, other.show_admins, other.sort_ascending,
+                    other.x, other.y, other.width, other.height);
 }
 
 const std::string& DefaultConfigurationName() { return g_default_configuration; }

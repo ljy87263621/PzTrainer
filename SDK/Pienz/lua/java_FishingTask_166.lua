@@ -1,0 +1,2 @@
+-- Extracted Java CONSTANT_Utf8; a source fragment, not necessarily a standalone script.
+return function(original) return function(data) if PienZFishingTask.onUpdate(data) then return end local managers = Fishing.ManagerInstances local manager = managers and managers[data.player:getUsername()] if manager == nil or manager.fishingRod == nil or type(manager.fishingRod.bobber) ~= 'table' then return end original(data) end end

@@ -13,6 +13,7 @@ enum class Icon {
     User,
     Package,
     Spark,
+    Farming,
     Lua,
     Clock,
     Settings,

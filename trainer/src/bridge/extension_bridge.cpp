@@ -1,5 +1,6 @@
 #include "bridge/extension_bridge.hpp"
 #include "bridge/creation_ticket.hpp"
+#include "bridge/pienz_snapshot.hpp"
 
 #include <Windows.h>
 #include <algorithm>
@@ -10,6 +11,7 @@
 #include "bridge/jni_game_bridge.hpp"
 #include "bridge/lua_ui_bridge.hpp"
 #include "features/vehicle/vehicle_physics_bridge.hpp"
+#include "settings/ui_preferences.hpp"
 
 namespace pztrainer::bridge {
 namespace {
@@ -18,7 +20,16 @@ ExtensionOptions g_options;
 std::string g_status = "等待游戏 Java 桥接";
 std::string g_native_error;
 std::string g_catalogue;
+std::string g_pienz_catalogue;
 std::vector<CreationOption> g_creation;
+std::vector<PienzBuildCatalogEntry> g_pienz_build_catalog;
+std::string g_pienz_sprite_payload;
+std::vector<PienzSpriteImage> g_pienz_sprite_images;
+std::string g_pienz_fish_payload;
+std::vector<PienzFishEntry> g_pienz_fish_catalog;
+std::vector<PienzTaskStatus> g_pienz_tasks;
+std::vector<PienzPlayerEntry> g_pienz_players;
+std::string g_heartbeat;
 std::unordered_map<std::string, std::string> g_access;
 std::chrono::steady_clock::time_point g_access_time{};
 jclass g_runtime = nullptr;
@@ -62,7 +73,7 @@ bool Initialize(JNIEnv* env) {
     if (g_runtime != nullptr) return true;
     jclass local = LoadEmbeddedJavaClass(env, "pztrainer.extensions.ExtensionRuntime", g_status);
     if (local == nullptr) return false;
-    g_update = env->GetStaticMethodID(local, "update", "(IIZ)V");
+    g_update = env->GetStaticMethodID(local, "update", "(IIZZ)V");
     g_snapshot = env->GetStaticMethodID(local, "snapshot", "()Ljava/lang/String;");
     g_command = env->GetStaticMethodID(local, "command", "(Ljava/lang/String;Ljava/lang/String;I)Z");
     if (!ClearException(env) && g_update && g_snapshot && g_command)
@@ -76,6 +87,17 @@ bool Initialize(JNIEnv* env) {
 ExtensionOptions& GetExtensionOptions() { return g_options; }
 const std::string& GetExtensionStatus() { return g_status; }
 const std::vector<CreationOption>& GetCreationOptions() { return g_creation; }
+const std::vector<PienzBuildCatalogEntry>& GetPienzBuildCatalog() { return g_pienz_build_catalog; }
+const std::vector<PienzSpriteImage>& GetPienzSpriteImages() { return g_pienz_sprite_images; }
+const std::vector<PienzFishEntry>& GetPienzFishCatalog() { return g_pienz_fish_catalog; }
+const std::vector<PienzTaskStatus>& GetPienzTaskStatuses() {
+    static const std::vector<PienzTaskStatus> empty;
+    return std::chrono::steady_clock::now() - g_access_time > std::chrono::seconds(2) ? empty : g_pienz_tasks;
+}
+const std::vector<PienzPlayerEntry>& GetPienzPlayers() {
+    static const std::vector<PienzPlayerEntry> empty;
+    return std::chrono::steady_clock::now() - g_access_time > std::chrono::seconds(2) ? empty : g_pienz_players;
+}
 bool ExtensionBridgeReady() { return g_runtime != nullptr; }
 std::string ExtensionDisabledReason(const std::string& key) {
     if (!ExtensionBridgeReady()) return "等待游戏桥接初始化";
@@ -98,12 +120,29 @@ void UpdateExtensionBridge(bool controls_blocked) {
     }
     if ((g_options.flags & 1024) != 0) g_native_error.clear();
     env->CallStaticVoidMethod(g_runtime, g_update,
-        g_options.flags & 2047, std::clamp(g_options.kill_range, 1, 30), controls_blocked ? JNI_TRUE : JNI_FALSE);
+        g_options.flags & 2047, std::clamp(g_options.kill_range, 1, 30),
+        controls_blocked ? JNI_TRUE : JNI_FALSE,
+        settings::IsSafeModeEnabled() ? JNI_TRUE : JNI_FALSE);
     if (ClearException(env)) return;
     jstring result = static_cast<jstring>(env->CallStaticObjectMethod(g_runtime, g_snapshot));
     if (ClearException(env)) { if (result) env->DeleteLocalRef(result); return; }
     std::string text = FromJava(env, result);
     if (result) env->DeleteLocalRef(result);
+    const auto heartbeat_separator = text.find('\x18');
+    if (heartbeat_separator == std::string::npos) {
+        g_access.clear(); g_pienz_tasks.clear(); g_pienz_players.clear();
+        g_status = "桥接快照协议不匹配，请重新构建完整包";
+        return;
+    }
+    const auto heartbeat = text.substr(heartbeat_separator + 1);
+    if (heartbeat != g_heartbeat) { g_heartbeat = heartbeat; g_access_time = now; }
+    text.resize(heartbeat_separator);
+    const auto roster_separator = text.find('\x19');
+    g_pienz_players = ParsePienzPlayers(roster_separator == std::string::npos ? "" : text.substr(roster_separator + 1));
+    if (roster_separator != std::string::npos) text.resize(roster_separator);
+    const auto task_separator = text.find('\x1a');
+    g_pienz_tasks = ParsePienzTasks(task_separator == std::string::npos ? "" : text.substr(task_separator + 1));
+    if (task_separator != std::string::npos) text.resize(task_separator);
     const auto access_end = text.find('\x1d');
     if (access_end == std::string::npos) { g_access.clear(); return; }
     g_access.clear();
@@ -113,21 +152,105 @@ void UpdateExtensionBridge(bool controls_blocked) {
         const auto tab = access_line.find('\t');
         if (tab != std::string::npos) g_access.emplace(access_line.substr(0, tab), access_line.substr(tab + 1));
     }
-    g_access_time = now;
     text.erase(0, access_end + 1);
     const auto separator = text.find('\x1e');
     g_status = (g_native_error.empty() ? "" : g_native_error + "\n") + text.substr(0, separator);
-    const std::string catalogue = separator == std::string::npos ? "" : text.substr(separator + 1);
-    if (catalogue == g_catalogue) return;
-    g_catalogue = catalogue;
-    g_creation.clear();
-    std::istringstream lines(catalogue);
+    const std::string payload = separator == std::string::npos ? "" : text.substr(separator + 1);
+    const auto build_separator = payload.find('\x1f');
+    const std::string catalogue = build_separator == std::string::npos ? payload : payload.substr(0, build_separator);
+    const std::string build_payload = build_separator == std::string::npos ? "" : payload.substr(build_separator + 1);
+    const auto fish_separator = build_payload.find('\x1b');
+    const std::string build_and_images = fish_separator == std::string::npos ? build_payload : build_payload.substr(0, fish_separator);
+    const std::string fish_payload = fish_separator == std::string::npos ? "" : build_payload.substr(fish_separator + 1);
+    const auto image_separator = build_and_images.find('\x1c');
+    const std::string build_catalogue = image_separator == std::string::npos ? build_and_images : build_and_images.substr(0, image_separator);
+    const std::string sprite_payload = image_separator == std::string::npos ? "" : build_and_images.substr(image_separator + 1);
+    if (catalogue != g_catalogue) {
+        g_catalogue = catalogue;
+        g_creation.clear();
+        std::istringstream lines(catalogue);
+        std::string line;
+        while (std::getline(lines, line)) {
+            const auto first = line.find('\t');
+            const auto second = first == std::string::npos ? first : line.find('\t', first + 1);
+            if (second == std::string::npos) continue;
+            g_creation.push_back({line.substr(0, first), line.substr(first + 1, second - first - 1), line.substr(second + 1)});
+        }
+    }
     std::string line;
-    while (std::getline(lines, line)) {
-        const auto first = line.find('\t');
-        const auto second = first == std::string::npos ? first : line.find('\t', first + 1);
-        if (second == std::string::npos) continue;
-        g_creation.push_back({line.substr(0, first), line.substr(first + 1, second - first - 1), line.substr(second + 1)});
+    if (build_catalogue != g_pienz_catalogue) {
+        g_pienz_catalogue = build_catalogue;
+        g_pienz_build_catalog.clear();
+        std::istringstream build_lines(build_catalogue);
+        while (std::getline(build_lines, line)) {
+        std::vector<std::string> fields;
+        std::size_t start = 0;
+        while (start <= line.size()) {
+            const auto end = line.find('\t', start);
+            fields.push_back(line.substr(start, end == std::string::npos ? end : end - start));
+            if (end == std::string::npos) break;
+            start = end + 1;
+        }
+        if (fields.size() < 9) continue;
+        int kind = 0;
+        int build_kind = 0;
+        try {
+            kind = std::stoi(fields[0]);
+            build_kind = std::stoi(fields[5]);
+        } catch (...) { continue; }
+            if (kind == 18) {
+            PienzBuildCatalogEntry entry;
+            entry.kind = kind;
+            entry.build_kind = build_kind;
+            entry.definition = fields[1];
+            entry.label = fields[2];
+            entry.category = fields[3];
+            entry.group = fields[4];
+            g_pienz_build_catalog.push_back(std::move(entry));
+            } else if (kind == 19 && !g_pienz_build_catalog.empty()) {
+            auto found = std::find_if(g_pienz_build_catalog.rbegin(), g_pienz_build_catalog.rend(),
+                [&fields](const PienzBuildCatalogEntry& entry) { return entry.definition == fields[1]; });
+            if (found != g_pienz_build_catalog.rend()) {
+                if (found->source_mod.empty()) found->source_mod = fields[3];
+                if (!fields[2].empty() && found->sprites.size() < 16) found->sprites.push_back(fields[2]);
+            }
+            }
+        }
+    }
+    if (sprite_payload == g_pienz_sprite_payload) return;
+    g_pienz_sprite_payload = sprite_payload;
+    g_pienz_sprite_images.clear();
+    std::istringstream sprite_lines(sprite_payload);
+    while (std::getline(sprite_lines, line)) {
+        std::vector<std::string> fields;
+        std::size_t start = 0;
+        while (start <= line.size()) {
+            const auto end = line.find('\t', start);
+            fields.push_back(line.substr(start, end == std::string::npos ? end : end - start));
+            if (end == std::string::npos) break;
+            start = end + 1;
+        }
+        if (fields.size() != 12) continue;
+        try {
+            PienzSpriteImage image;
+            image.sprite = fields[0];
+            image.texture_id = std::stoi(fields[1]);
+            image.x_start = std::stof(fields[2]); image.y_start = std::stof(fields[3]);
+            image.x_end = std::stof(fields[4]); image.y_end = std::stof(fields[5]);
+            image.width = std::stoi(fields[6]); image.height = std::stoi(fields[7]);
+            image.width_orig = std::stoi(fields[8]); image.height_orig = std::stoi(fields[9]);
+            image.offset_x = std::stof(fields[10]); image.offset_y = std::stof(fields[11]);
+            if (image.texture_id > 0 && !image.sprite.empty()) g_pienz_sprite_images.push_back(std::move(image));
+        } catch (...) {}
+    }
+    if (fish_payload == g_pienz_fish_payload) return;
+    g_pienz_fish_payload = fish_payload;
+    g_pienz_fish_catalog.clear();
+    std::istringstream fish_lines(fish_payload);
+    while (std::getline(fish_lines, line)) {
+        const auto tab = line.find('\t');
+        if (tab == std::string::npos || tab == 0 || tab + 1 >= line.size()) continue;
+        g_pienz_fish_catalog.push_back({line.substr(0, tab), line.substr(tab + 1)});
     }
 }
 
@@ -156,6 +279,14 @@ bool QueueExtensionCommand(const char* action, const std::string& payload, int r
     if (value) env->DeleteLocalRef(value);
     g_status = accepted ? "已提交，等待游戏主线程执行" : "操作未提交，请等待上一项操作完成";
     return accepted;
+}
+
+bool QueuePienzLoadedCorpseCleanup() {
+    if (settings::IsSafeModeEnabled()) {
+        g_status = "安全模式已开启：PienZ 已加载区块尸体清理已禁用";
+        return false;
+    }
+    return QueueExtensionCommand("pienz_corpses_loaded", {}, 1);
 }
 
 }  // namespace pztrainer::bridge

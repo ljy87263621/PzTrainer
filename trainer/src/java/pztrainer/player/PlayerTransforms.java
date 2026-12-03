@@ -14,15 +14,29 @@ public final class PlayerTransforms {
     public static byte[] transform(byte[] bytes) {
         ClassModel model = FORMAT.parse(bytes);
         String owner = model.thisClass().asInternalName();
-        String method, descriptor;
-        switch (owner) {
-            case "zombie/characters/IsoGameCharacter": method = "getMaxWeight"; descriptor = "()I"; break;
-            case "zombie/inventory/ItemContainer": method = "getEffectiveCapacity"; descriptor = "(Lzombie/characters/IsoGameCharacter;)I"; break;
-            case "zombie/network/packets/connection/ConnectPacket": method = "write"; descriptor = "(Lzombie/core/network/ByteBufferWriter;)V"; break;
-            case "zombie/network/packets/connection/ConnectedPacket": method = "parse"; descriptor = "(Lzombie/core/network/ByteBufferReader;Lzombie/network/IConnection;)V"; break;
-            case "zombie/network/packets/ExtraInfoPacket": method = "processClient"; descriptor = "(Lzombie/core/raknet/UdpConnection;)V"; break;
-            default: throw new IllegalArgumentException("不支持的玩家接口：" + owner);
+        if (owner.equals("zombie/network/GameClient") || owner.equals("zombie/core/raknet/VoiceManager")) {
+            boolean alreadyHooked = model.methods().stream().flatMap(method -> method.code().stream())
+                .flatMap(code -> code.elementList().stream())
+                .anyMatch(element -> element instanceof InvokeInstruction call
+                    && call.owner().asInternalName().equals(
+                        "pztrainer/player/PlayerPositionTracker"));
+            return alreadyHooked ? bytes : PlayerPositionHooks.transform(bytes, true);
         }
+        if (owner.equals("zombie/characters/IsoGameCharacter"))
+            return transformSingle(model, owner, "getMaxWeight", "()I", bytes);
+        if (owner.equals("zombie/inventory/ItemContainer"))
+            return transformSingle(model, owner, "getEffectiveCapacity", "(Lzombie/characters/IsoGameCharacter;)I", bytes);
+        if (owner.equals("zombie/network/packets/connection/ConnectPacket"))
+            return transformSingle(model, owner, "write", "(Lzombie/core/network/ByteBufferWriter;)V", bytes);
+        if (owner.equals("zombie/network/packets/connection/ConnectedPacket"))
+            return transformSingle(model, owner, "parse", "(Lzombie/core/network/ByteBufferReader;Lzombie/network/IConnection;)V", bytes);
+        if (owner.equals("zombie/network/packets/ExtraInfoPacket"))
+            return transformExtraInfo(model, bytes);
+        throw new IllegalArgumentException("不支持的玩家接口：" + owner);
+    }
+
+    private static byte[] transformSingle(ClassModel model, String owner, String method,
+                                          String descriptor, byte[] bytes) {
         var matches = model.methods().stream().filter(m -> m.methodName().equalsString(method)
             && m.methodType().equalsString(descriptor) && m.code().isPresent()).toList();
         if (matches.size() != 1) throw new IllegalArgumentException("游戏玩家接口已变化：" + method);
@@ -51,6 +65,55 @@ public final class PlayerTransforms {
         }));
         if (edits[0] == 0 || (method.equals("write") && edits[0] != 1) || !FORMAT.verify(result).isEmpty())
             throw new VerifyError("玩家接口校验失败：" + method);
+        return result;
+    }
+
+    private static byte[] transformExtraInfo(ClassModel model, byte[] bytes) {
+        var process = model.methods().stream().filter(m -> m.methodName().equalsString("processClient")
+            && m.methodType().equalsString("(Lzombie/core/raknet/UdpConnection;)V") && m.code().isPresent()).toList();
+        var setData = model.methods().stream().filter(m -> m.methodName().equalsString("setData")
+            && m.methodType().equalsString("([Ljava/lang/Object;)V") && m.code().isPresent()).toList();
+        if (process.size() != 1 || setData.size() != 1)
+            throw new IllegalArgumentException("游戏 ExtraInfoPacket 接口已变化");
+        var processTarget = process.getFirst();
+        var setDataTarget = setData.getFirst();
+        boolean hasProcessHook = processTarget.code().orElseThrow().elementList().stream().anyMatch(e -> e instanceof InvokeInstruction call
+            && call.owner().asSymbol().equals(GOD));
+        boolean hasFilter = setDataTarget.code().orElseThrow().elementList().stream().anyMatch(e -> e instanceof InvokeInstruction call
+            && call.owner().asSymbol().equals(GOD)
+            && call.name().equalsString("filterZombiesDontAttack"));
+        if (hasProcessHook && hasFilter) return bytes;
+        int[] edits = {0};
+        byte[] result = bytes;
+        if (!hasProcessHook) {
+            result = FORMAT.transformClass(model, ClassTransform.transformingMethodBodies(
+                m -> m.methodName().equalsString("processClient") &&
+                    m.methodType().equalsString("(Lzombie/core/raknet/UdpConnection;)V"),
+                (builder, element) -> {
+                    if (element instanceof ReturnInstruction ret && ret.opcode() == Opcode.RETURN) {
+                        builder.invokestatic(GOD, "received", MethodTypeDesc.ofDescriptor("()V"));
+                        edits[0]++;
+                    }
+                    builder.with(element);
+                }));
+        }
+        if (!hasFilter) {
+            ClassModel updated = FORMAT.parse(result);
+            result = FORMAT.transformClass(updated, ClassTransform.transformingMethodBodies(
+                m -> m.methodName().equalsString("setData") &&
+                    m.methodType().equalsString("([Ljava/lang/Object;)V"),
+                (builder, element) -> {
+                    if (element instanceof FieldInstruction field
+                        && field.opcode() == Opcode.PUTFIELD && field.name().equalsString("zombiesDontAttack")
+                        && field.typeSymbol().equals(java.lang.constant.ConstantDescs.CD_boolean)) {
+                        builder.invokestatic(GOD, "filterZombiesDontAttack", MethodTypeDesc.ofDescriptor("(Z)Z"));
+                        edits[0]++;
+                    }
+                    builder.with(element);
+                }));
+        }
+        if (edits[0] == 0 || !FORMAT.verify(result).isEmpty())
+            throw new VerifyError("玩家 ExtraInfoPacket 变换校验失败");
         return result;
     }
 }

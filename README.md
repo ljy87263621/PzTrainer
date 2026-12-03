@@ -2,7 +2,7 @@
 
 Current Stable version: **v1.0.1 Hotfix1**, promoted from v1.0.1 beta1 with furniture and named VHS/CD routing fixes. `main` is the Stable line; `beta` remains the default development line. This promotion reuses the verified VMProtect-processed beta1 Trainer DLL and updates Launcher version/channel labels. No GitHub Release/tag is created. See [prepared item routes](docs/PREPARED_ITEM_ROUTES.md) and [VMP handoff](docs/VMP_HANDOFF.md).
 
-PzTrainer is a Windows x64 Project Zomboid single-player assistance DLL and its companion launcher. The launcher starts the Steam game when needed and embeds the exact trainer DLL produced by the same build.
+PzTrainer is a Windows x64 Project Zomboid assistance DLL and its companion launcher. It supports single-player features and explicitly permission-gated multiplayer client paths; server-authoritative actions report their actual submitted/observed/confirmed state. The launcher starts the Steam game when needed and embeds the exact trainer DLL produced by the same build.
 
 This repository is organized as one build unit:
 
@@ -45,6 +45,6 @@ The repository contains JNI/JVMTI headers under `trainer\third_party\openjdk\inc
 
 ## Usage boundary
 
-The launcher is intended for the user's own local x64 Project Zomboid process and single-player testing. It requires administrator privileges because manual mapping writes into another process. Do not use it against systems or processes without authorization, and expect game updates or anti-cheat software to make a build incompatible.
+The launcher is intended for the user's own local x64 Project Zomboid process. Single-player features and multiplayer client paths are separately gated; multiplayer actions remain subject to the server's capabilities, validation and final state. It requires administrator privileges because manual mapping writes into another process. Do not use it against systems or processes without authorization, and expect game updates or anti-cheat software to make a build incompatible.
 
 The beta release has not been validated against every Project Zomboid version or in every Windows configuration. Read the release notes and verify the hash before running a downloaded artifact.

@@ -1,0 +1,50 @@
+{
+  "date": "2026-10-17",
+  "branch": "beta",
+  "input_dll_sha256": "df57563fee0d4abfe00386f996680b2c261a8d1c353c881f0add5c389fb5d97f",
+  "original_evidence_manifest_entries": 254,
+  "original_evidence_mismatches": [],
+  "java_recovered_classes": 65,
+  "java_modified_source_files": [
+    "pienz/runtime/instant_transfers/h9c2ac2cc210850267112353a8466f8d0b0362d68668423fc72fa6a4f98789798/CarryWeight.java",
+    "pienz/runtime/instant_transfers/h9c2ac2cc210850267112353a8466f8d0b0362d68668423fc72fa6a4f98789798/FishingTask.java",
+    "pienz/runtime/instant_transfers/h9c2ac2cc210850267112353a8466f8d0b0362d68668423fc72fa6a4f98789798/ContainerWeight.java",
+    "pienz/runtime/creator/h14f55acf6c7fa7ec7aaed8d4f94858076016c658a6243dafedf274da3484cec0/CreatorTransfer.java",
+    "pienz/runtime/instant_transfers/h9c2ac2cc210850267112353a8466f8d0b0362d68668423fc72fa6a4f98789798/VehicleKeySpawn.java",
+    "pienz/runtime/catalog_capture/hbcd406f24423c50ca584f1eba2956007b79a22cf386480fba0e04057a3848fcc/BuildTileCatalog.java",
+    "pienz/runtime/inventory_features/hbfd44be651313128859e17ec50768f5432a28933cdbe2e2371fb772ea2e88d70/InventoryPackets.java",
+    "pienz/runtime/world_map_geometry/hc900eaf9460f4ef596be1c7a32b809f7ed7fa4471c42476e044eee3a417f8a8f/WorldMapGeometry.java",
+    "pienz/runtime/catalog_capture/hbcd406f24423c50ca584f1eba2956007b79a22cf386480fba0e04057a3848fcc/CatalogEpochHooks.java",
+    "pienz/runtime/context_menu/h0cd53ad19aa4b11590423a507d3986b2161ed58e0e46a9afb7b16c46f198dc7d/ContextMenuBridge.java",
+    "pienz/runtime/inventory_features/hbfd44be651313128859e17ec50768f5432a28933cdbe2e2371fb772ea2e88d70/InventoryFeatures.java",
+    "pienz/runtime/player_info/h88da9e536e5f219b007312a12199c3c69f303318f3b4ccb8db11108d03e73082/PlayerPositionHooks.java",
+    "pienz/runtime/connection_state_hooks/h49e6272027ac71f38e5db508d87392f635c528a38dc38f73c1d4844d5a85aa39/ConnectionStateHooks.java",
+    "pienz/runtime/instant_transfers/h9c2ac2cc210850267112353a8466f8d0b0362d68668423fc72fa6a4f98789798/QueuedItemTransactionPacket.java"
+  ],
+  "java_abi_differences": [],
+  "java_differential_checks": 52,
+  "native_annotated_functions": 17,
+  "jni_function_slots": 232,
+  "native_callbacks_mapped": 3,
+  "native_compiled_components": [
+    "jvm_attachment"
+  ],
+  "native_component_test_cases": 10,
+  "original_static_tls_bytes": 72,
+  "original_tls_callback_va": "0x26d073b20",
+  "full_native_dll_reconstructed": false,
+  "localized_pienz_built": false,
+  "launcher_notice_implemented": false,
+  "portable_package_created": false,
+  "next_required_work": [
+    "Recover and compile the remaining native class-loader, JVMTI lifecycle, configuration, renderer/font and feature modules",
+    "Link a replacement DLL independently of the original machine code and validate initialization/unload behavior",
+    "Localize the primary UI and verify Chinese glyphs",
+    "Implement the acknowledged three-second Launcher notice and package the verified rebuilt DLL"
+  ],
+  "native_real_jvm_integration_cases": 4,
+  "jni_schema_tests": 4,
+  "last_java_report": "D:\\Documents\\PzTrainer\\artifacts\\pienz-rebuild-audit\\java-ux8mva0x\\recovery-verification.json",
+  "last_native_test_directory": "D:\\Documents\\PzTrainer\\artifacts\\pienz-rebuild-audit\\native-8466ec9120334e559cd42896abcdb191",
+  "last_native_type_directory": "D:\\Documents\\PzTrainer\\artifacts\\pienz-rebuild-audit\\native-types-62e8151ae86747f39ad3bab41b4fe909"
+}

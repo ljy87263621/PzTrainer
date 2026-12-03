@@ -1,0 +1,23 @@
+Summary for SDK/Pienz/evidence/embedded-classes.jar
+Decompiled with CFR 0.152
+
+
+pienz.runtime.zombie_useless.he2a12698655b37f4f5f4066a8da8d0dbc60b296416570c1c70f046b346cb993c.ZombieUseless
+----------------------------
+
+updateOnMainThread()
+  Loose catch block
+
+
+pienz.runtime.inventory_features.hbfd44be651313128859e17ec50768f5432a28933cdbe2e2371fb772ea2e88d70.InventoryFeatures
+----------------------------
+
+status(int )
+  Unable to fully structure code
+
+
+pienz.runtime.player_info.h88da9e536e5f219b007312a12199c3c69f303318f3b4ccb8db11108d03e73082.PlayerPositionTracker
+----------------------------
+
+bootstrap()
+  Exception : org.benf.cfr.reader.util.ConfusedCFRException: Tried to end blocks [1[TRYBLOCK]], but top level block is 24[WHILELOOP]

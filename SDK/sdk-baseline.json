@@ -1,0 +1,28 @@
+{
+  "schema_version": 2,
+  "game": {
+    "manifest": "game-api-manifest.json",
+    "manifest_sha256": "a89129ac66a720f8826ddf8492d21027d282aa67948705bebc2f32bfbcf0f634",
+    "jar_sha256": "3c4a7c5f149d784758c6fb5f8fa85f3a21d572e38bc081400e89035f8120d287",
+    "git_revision": "3d39148846",
+    "steam_build_id": "26486631",
+    "class_count": 23565
+  },
+  "vendored_jvm_headers": {
+    "jni.h": "42330664d1cccf2e4aa7b46e38674a1598f57a9822923aabdeb45649cb25842b",
+    "jvmti.h": "fc6e474d904d17993ab029a93bba3daaffaf7155549439d22ebca708fb835486",
+    "jni_md.h": "c989b8c6f03c26c6f170836df8531379eb5cb3f5891f5d53f3bd17c1fdb28938"
+  },
+  "pienz": {
+    "input_dll_sha256": "df57563fee0d4abfe00386f996680b2c261a8d1c353c881f0add5c389fb5d97f",
+    "class_count": 65,
+    "module_count": 21,
+    "native_slot_count": 232,
+    "native_function_candidate_count": 2317
+  },
+  "source_paths": [
+    "SDK/Pienz",
+    "trainer/third_party/openjdk/include",
+    "docs/LOCAL_SDK.md"
+  ]
+}

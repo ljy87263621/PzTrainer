@@ -1,0 +1,2 @@
+-- Raw printable run extracted from DLL; boundaries may include adjacent data.
+Qreturn function(original) return function(data) if PienZFishingTask.onUpdate(data) then return end local managers = Fishing.ManagerInstances local manager = managers and managers[data.player:getUsername()] if manager == nil or manager.fishingRod == nil or type(manager.fishingRod.bobber) ~= 'table' then return end original(data) end end

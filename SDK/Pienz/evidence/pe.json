@@ -1,0 +1,1145 @@
+{
+  "dll_sha256": "df57563fee0d4abfe00386f996680b2c261a8d1c353c881f0add5c389fb5d97f",
+  "dll_size": 3009536,
+  "machine": "0x8664",
+  "image_base": "0x26ce80000",
+  "entry_rva": "0x1320",
+  "clr_rva": 0,
+  "timestamp_raw": 1791574409,
+  "coff_symbols": 0,
+  "sections": [
+    {
+      "name": ".text",
+      "rva": "0x1000",
+      "raw_size": 2087936
+    },
+    {
+      "name": ".data",
+      "rva": "0x1ff000",
+      "raw_size": 52224
+    },
+    {
+      "name": ".rdata",
+      "rva": "0x20c000",
+      "raw_size": 769536
+    },
+    {
+      "name": ".buildid",
+      "rva": "0x2c8000",
+      "raw_size": 512
+    },
+    {
+      "name": ".pdata",
+      "rva": "0x2c9000",
+      "raw_size": 29184
+    },
+    {
+      "name": ".xdata",
+      "rva": "0x2d1000",
+      "raw_size": 45056
+    },
+    {
+      "name": ".bss",
+      "rva": "0x2dc000",
+      "raw_size": 0
+    },
+    {
+      "name": ".edata",
+      "rva": "0x2ea000",
+      "raw_size": 512
+    },
+    {
+      "name": ".idata",
+      "rva": "0x2eb000",
+      "raw_size": 10240
+    },
+    {
+      "name": ".tls",
+      "rva": "0x2ee000",
+      "raw_size": 512
+    },
+    {
+      "name": ".reloc",
+      "rva": "0x2ef000",
+      "raw_size": 12800
+    }
+  ],
+  "imports": {
+    "dwmapi.dll": [
+      {
+        "name": "DwmEnableBlurBehindWindow",
+        "ordinal": null
+      },
+      {
+        "name": "DwmGetColorizationColor",
+        "ordinal": null
+      },
+      {
+        "name": "DwmIsCompositionEnabled",
+        "ordinal": null
+      }
+    ],
+    "DWrite.dll": [
+      {
+        "name": "DWriteCreateFactory",
+        "ordinal": null
+      }
+    ],
+    "GDI32.dll": [
+      {
+        "name": "CreateRectRgn",
+        "ordinal": null
+      },
+      {
+        "name": "DeleteObject",
+        "ordinal": null
+      },
+      {
+        "name": "GetDeviceCaps",
+        "ordinal": null
+      }
+    ],
+    "IMM32.dll": [
+      {
+        "name": "ImmGetContext",
+        "ordinal": null
+      },
+      {
+        "name": "ImmNotifyIME",
+        "ordinal": null
+      },
+      {
+        "name": "ImmReleaseContext",
+        "ordinal": null
+      },
+      {
+        "name": "ImmSetCandidateWindow",
+        "ordinal": null
+      },
+      {
+        "name": "ImmSetCompositionWindow",
+        "ordinal": null
+      }
+    ],
+    "KERNEL32.dll": [
+      {
+        "name": "CloseHandle",
+        "ordinal": null
+      },
+      {
+        "name": "CreateEventA",
+        "ordinal": null
+      },
+      {
+        "name": "CreateFileW",
+        "ordinal": null
+      },
+      {
+        "name": "CreateMutexW",
+        "ordinal": null
+      },
+      {
+        "name": "CreateSemaphoreA",
+        "ordinal": null
+      },
+      {
+        "name": "CreateThread",
+        "ordinal": null
+      },
+      {
+        "name": "CreateToolhelp32Snapshot",
+        "ordinal": null
+      },
+      {
+        "name": "DeleteCriticalSection",
+        "ordinal": null
+      },
+      {
+        "name": "DisableThreadLibraryCalls",
+        "ordinal": null
+      },
+      {
+        "name": "DuplicateHandle",
+        "ordinal": null
+      },
+      {
+        "name": "EnterCriticalSection",
+        "ordinal": null
+      },
+      {
+        "name": "FileTimeToSystemTime",
+        "ordinal": null
+      },
+      {
+        "name": "FlushInstructionCache",
+        "ordinal": null
+      },
+      {
+        "name": "FormatMessageA",
+        "ordinal": null
+      },
+      {
+        "name": "FreeLibrary",
+        "ordinal": null
+      },
+      {
+        "name": "FreeLibraryAndExitThread",
+        "ordinal": null
+      },
+      {
+        "name": "GetCurrentProcess",
+        "ordinal": null
+      },
+      {
+        "name": "GetCurrentProcessId",
+        "ordinal": null
+      },
+      {
+        "name": "GetCurrentThread",
+        "ordinal": null
+      },
+      {
+        "name": "GetCurrentThreadId",
+        "ordinal": null
+      },
+      {
+        "name": "GetFileSizeEx",
+        "ordinal": null
+      },
+      {
+        "name": "GetLastError",
+        "ordinal": null
+      },
+      {
+        "name": "GetLocaleInfoA",
+        "ordinal": null
+      },
+      {
+        "name": "GetModuleHandleA",
+        "ordinal": null
+      },
+      {
+        "name": "GetModuleHandleW",
+        "ordinal": null
+      },
+      {
+        "name": "GetProcAddress",
+        "ordinal": null
+      },
+      {
+        "name": "GetProcessAffinityMask",
+        "ordinal": null
+      },
+      {
+        "name": "GetProcessTimes",
+        "ordinal": null
+      },
+      {
+        "name": "GetSystemInfo",
+        "ordinal": null
+      },
+      {
+        "name": "GetSystemTimeAdjustment",
+        "ordinal": null
+      },
+      {
+        "name": "GetSystemTimeAsFileTime",
+        "ordinal": null
+      },
+      {
+        "name": "GetThreadContext",
+        "ordinal": null
+      },
+      {
+        "name": "GetThreadPriority",
+        "ordinal": null
+      },
+      {
+        "name": "GetThreadTimes",
+        "ordinal": null
+      },
+      {
+        "name": "GetTickCount",
+        "ordinal": null
+      },
+      {
+        "name": "GetUserDefaultLocaleName",
+        "ordinal": null
+      },
+      {
+        "name": "GlobalAlloc",
+        "ordinal": null
+      },
+      {
+        "name": "GlobalFree",
+        "ordinal": null
+      },
+      {
+        "name": "GlobalLock",
+        "ordinal": null
+      },
+      {
+        "name": "GlobalUnlock",
+        "ordinal": null
+      },
+      {
+        "name": "HeapAlloc",
+        "ordinal": null
+      },
+      {
+        "name": "HeapCreate",
+        "ordinal": null
+      },
+      {
+        "name": "HeapDestroy",
+        "ordinal": null
+      },
+      {
+        "name": "HeapFree",
+        "ordinal": null
+      },
+      {
+        "name": "HeapReAlloc",
+        "ordinal": null
+      },
+      {
+        "name": "InitializeCriticalSection",
+        "ordinal": null
+      },
+      {
+        "name": "IsDBCSLeadByte",
+        "ordinal": null
+      },
+      {
+        "name": "IsProcessorFeaturePresent",
+        "ordinal": null
+      },
+      {
+        "name": "LCMapStringEx",
+        "ordinal": null
+      },
+      {
+        "name": "LeaveCriticalSection",
+        "ordinal": null
+      },
+      {
+        "name": "LoadLibraryA",
+        "ordinal": null
+      },
+      {
+        "name": "LocalFree",
+        "ordinal": null
+      },
+      {
+        "name": "MultiByteToWideChar",
+        "ordinal": null
+      },
+      {
+        "name": "OpenProcess",
+        "ordinal": null
+      },
+      {
+        "name": "OpenThread",
+        "ordinal": null
+      },
+      {
+        "name": "OutputDebugStringA",
+        "ordinal": null
+      },
+      {
+        "name": "QueryPerformanceCounter",
+        "ordinal": null
+      },
+      {
+        "name": "QueryPerformanceFrequency",
+        "ordinal": null
+      },
+      {
+        "name": "RaiseException",
+        "ordinal": null
+      },
+      {
+        "name": "ReadFile",
+        "ordinal": null
+      },
+      {
+        "name": "ReleaseSemaphore",
+        "ordinal": null
+      },
+      {
+        "name": "ResetEvent",
+        "ordinal": null
+      },
+      {
+        "name": "ResumeThread",
+        "ordinal": null
+      },
+      {
+        "name": "RtlCaptureContext",
+        "ordinal": null
+      },
+      {
+        "name": "RtlLookupFunctionEntry",
+        "ordinal": null
+      },
+      {
+        "name": "RtlUnwindEx",
+        "ordinal": null
+      },
+      {
+        "name": "RtlVirtualUnwind",
+        "ordinal": null
+      },
+      {
+        "name": "SetEvent",
+        "ordinal": null
+      },
+      {
+        "name": "SetLastError",
+        "ordinal": null
+      },
+      {
+        "name": "SetProcessAffinityMask",
+        "ordinal": null
+      },
+      {
+        "name": "SetSystemTime",
+        "ordinal": null
+      },
+      {
+        "name": "SetThreadContext",
+        "ordinal": null
+      },
+      {
+        "name": "SetThreadPriority",
+        "ordinal": null
+      },
+      {
+        "name": "Sleep",
+        "ordinal": null
+      },
+      {
+        "name": "SuspendThread",
+        "ordinal": null
+      },
+      {
+        "name": "TerminateProcess",
+        "ordinal": null
+      },
+      {
+        "name": "Thread32First",
+        "ordinal": null
+      },
+      {
+        "name": "Thread32Next",
+        "ordinal": null
+      },
+      {
+        "name": "TlsAlloc",
+        "ordinal": null
+      },
+      {
+        "name": "TlsGetValue",
+        "ordinal": null
+      },
+      {
+        "name": "TlsSetValue",
+        "ordinal": null
+      },
+      {
+        "name": "TryEnterCriticalSection",
+        "ordinal": null
+      },
+      {
+        "name": "VerSetConditionMask",
+        "ordinal": null
+      },
+      {
+        "name": "VirtualAlloc",
+        "ordinal": null
+      },
+      {
+        "name": "VirtualFree",
+        "ordinal": null
+      },
+      {
+        "name": "VirtualProtect",
+        "ordinal": null
+      },
+      {
+        "name": "VirtualQuery",
+        "ordinal": null
+      },
+      {
+        "name": "WaitForMultipleObjects",
+        "ordinal": null
+      },
+      {
+        "name": "WaitForSingleObject",
+        "ordinal": null
+      },
+      {
+        "name": "WideCharToMultiByte",
+        "ordinal": null
+      }
+    ],
+    "api-ms-win-crt-convert-l1-1-0.dll": [
+      {
+        "name": "atof",
+        "ordinal": null
+      },
+      {
+        "name": "mbsrtowcs",
+        "ordinal": null
+      },
+      {
+        "name": "strtoul",
+        "ordinal": null
+      }
+    ],
+    "api-ms-win-crt-environment-l1-1-0.dll": [
+      {
+        "name": "getenv",
+        "ordinal": null
+      }
+    ],
+    "api-ms-win-crt-heap-l1-1-0.dll": [
+      {
+        "name": "calloc",
+        "ordinal": null
+      },
+      {
+        "name": "free",
+        "ordinal": null
+      },
+      {
+        "name": "malloc",
+        "ordinal": null
+      },
+      {
+        "name": "realloc",
+        "ordinal": null
+      }
+    ],
+    "api-ms-win-crt-locale-l1-1-0.dll": [
+      {
+        "name": "localeconv",
+        "ordinal": null
+      }
+    ],
+    "api-ms-win-crt-math-l1-1-0.dll": [
+      {
+        "name": "_hypot",
+        "ordinal": null
+      },
+      {
+        "name": "acosf",
+        "ordinal": null
+      },
+      {
+        "name": "atan2",
+        "ordinal": null
+      },
+      {
+        "name": "atan2f",
+        "ordinal": null
+      },
+      {
+        "name": "ceilf",
+        "ordinal": null
+      },
+      {
+        "name": "cos",
+        "ordinal": null
+      },
+      {
+        "name": "cosf",
+        "ordinal": null
+      },
+      {
+        "name": "floorf",
+        "ordinal": null
+      },
+      {
+        "name": "fmodf",
+        "ordinal": null
+      },
+      {
+        "name": "frexp",
+        "ordinal": null
+      },
+      {
+        "name": "log",
+        "ordinal": null
+      },
+      {
+        "name": "logf",
+        "ordinal": null
+      },
+      {
+        "name": "lroundf",
+        "ordinal": null
+      },
+      {
+        "name": "pow",
+        "ordinal": null
+      },
+      {
+        "name": "powf",
+        "ordinal": null
+      },
+      {
+        "name": "round",
+        "ordinal": null
+      },
+      {
+        "name": "sin",
+        "ordinal": null
+      },
+      {
+        "name": "sinf",
+        "ordinal": null
+      },
+      {
+        "name": "sqrt",
+        "ordinal": null
+      },
+      {
+        "name": "sqrtf",
+        "ordinal": null
+      },
+      {
+        "name": "truncf",
+        "ordinal": null
+      }
+    ],
+    "api-ms-win-crt-private-l1-1-0.dll": [
+      {
+        "name": "__intrinsic_setjmp",
+        "ordinal": null
+      },
+      {
+        "name": "longjmp",
+        "ordinal": null
+      },
+      {
+        "name": "memchr",
+        "ordinal": null
+      },
+      {
+        "name": "memcmp",
+        "ordinal": null
+      },
+      {
+        "name": "memcpy",
+        "ordinal": null
+      },
+      {
+        "name": "memmove",
+        "ordinal": null
+      },
+      {
+        "name": "strchr",
+        "ordinal": null
+      }
+    ],
+    "api-ms-win-crt-runtime-l1-1-0.dll": [
+      {
+        "name": "_assert",
+        "ordinal": null
+      },
+      {
+        "name": "_beginthreadex",
+        "ordinal": null
+      },
+      {
+        "name": "_endthreadex",
+        "ordinal": null
+      },
+      {
+        "name": "_errno",
+        "ordinal": null
+      },
+      {
+        "name": "_execute_onexit_table",
+        "ordinal": null
+      },
+      {
+        "name": "_initialize_onexit_table",
+        "ordinal": null
+      },
+      {
+        "name": "_initterm",
+        "ordinal": null
+      },
+      {
+        "name": "_initterm_e",
+        "ordinal": null
+      },
+      {
+        "name": "_register_onexit_function",
+        "ordinal": null
+      },
+      {
+        "name": "_set_errno",
+        "ordinal": null
+      },
+      {
+        "name": "abort",
+        "ordinal": null
+      },
+      {
+        "name": "strerror",
+        "ordinal": null
+      }
+    ],
+    "api-ms-win-crt-stdio-l1-1-0.dll": [
+      {
+        "name": "__acrt_iob_func",
+        "ordinal": null
+      },
+      {
+        "name": "__stdio_common_vfprintf",
+        "ordinal": null
+      },
+      {
+        "name": "__stdio_common_vsprintf",
+        "ordinal": null
+      },
+      {
+        "name": "__stdio_common_vsscanf",
+        "ordinal": null
+      },
+      {
+        "name": "_fileno",
+        "ordinal": null
+      },
+      {
+        "name": "_read",
+        "ordinal": null
+      },
+      {
+        "name": "_setmode",
+        "ordinal": null
+      },
+      {
+        "name": "_wfopen",
+        "ordinal": null
+      },
+      {
+        "name": "_write",
+        "ordinal": null
+      },
+      {
+        "name": "fclose",
+        "ordinal": null
+      },
+      {
+        "name": "fflush",
+        "ordinal": null
+      },
+      {
+        "name": "fread",
+        "ordinal": null
+      },
+      {
+        "name": "fseek",
+        "ordinal": null
+      },
+      {
+        "name": "ftell",
+        "ordinal": null
+      },
+      {
+        "name": "fwrite",
+        "ordinal": null
+      }
+    ],
+    "api-ms-win-crt-string-l1-1-0.dll": [
+      {
+        "name": "_strdup",
+        "ordinal": null
+      },
+      {
+        "name": "islower",
+        "ordinal": null
+      },
+      {
+        "name": "isspace",
+        "ordinal": null
+      },
+      {
+        "name": "isupper",
+        "ordinal": null
+      },
+      {
+        "name": "memset",
+        "ordinal": null
+      },
+      {
+        "name": "strcmp",
+        "ordinal": null
+      },
+      {
+        "name": "strcpy",
+        "ordinal": null
+      },
+      {
+        "name": "strlen",
+        "ordinal": null
+      },
+      {
+        "name": "strncmp",
+        "ordinal": null
+      },
+      {
+        "name": "strncpy",
+        "ordinal": null
+      },
+      {
+        "name": "toupper",
+        "ordinal": null
+      },
+      {
+        "name": "wcslen",
+        "ordinal": null
+      }
+    ],
+    "api-ms-win-crt-utility-l1-1-0.dll": [
+      {
+        "name": "qsort",
+        "ordinal": null
+      },
+      {
+        "name": "rand_s",
+        "ordinal": null
+      }
+    ],
+    "Normaliz.dll": [
+      {
+        "name": "NormalizeString",
+        "ordinal": null
+      }
+    ],
+    "OPENGL32.dll": [
+      {
+        "name": "glAlphaFunc",
+        "ordinal": null
+      },
+      {
+        "name": "glBindTexture",
+        "ordinal": null
+      },
+      {
+        "name": "glClear",
+        "ordinal": null
+      },
+      {
+        "name": "glClearColor",
+        "ordinal": null
+      },
+      {
+        "name": "glClearDepth",
+        "ordinal": null
+      },
+      {
+        "name": "glColorMask",
+        "ordinal": null
+      },
+      {
+        "name": "glDeleteTextures",
+        "ordinal": null
+      },
+      {
+        "name": "glDepthFunc",
+        "ordinal": null
+      },
+      {
+        "name": "glDepthMask",
+        "ordinal": null
+      },
+      {
+        "name": "glDisable",
+        "ordinal": null
+      },
+      {
+        "name": "glDrawArrays",
+        "ordinal": null
+      },
+      {
+        "name": "glDrawBuffer",
+        "ordinal": null
+      },
+      {
+        "name": "glEnable",
+        "ordinal": null
+      },
+      {
+        "name": "glGenTextures",
+        "ordinal": null
+      },
+      {
+        "name": "glGetIntegerv",
+        "ordinal": null
+      },
+      {
+        "name": "glGetString",
+        "ordinal": null
+      },
+      {
+        "name": "glIsEnabled",
+        "ordinal": null
+      },
+      {
+        "name": "glPolygonMode",
+        "ordinal": null
+      },
+      {
+        "name": "glPopAttrib",
+        "ordinal": null
+      },
+      {
+        "name": "glPopClientAttrib",
+        "ordinal": null
+      },
+      {
+        "name": "glPushAttrib",
+        "ordinal": null
+      },
+      {
+        "name": "glPushClientAttrib",
+        "ordinal": null
+      },
+      {
+        "name": "glReadBuffer",
+        "ordinal": null
+      },
+      {
+        "name": "glScissor",
+        "ordinal": null
+      },
+      {
+        "name": "glTexImage2D",
+        "ordinal": null
+      },
+      {
+        "name": "glTexParameteri",
+        "ordinal": null
+      },
+      {
+        "name": "glViewport",
+        "ordinal": null
+      },
+      {
+        "name": "wglGetCurrentContext",
+        "ordinal": null
+      },
+      {
+        "name": "wglGetCurrentDC",
+        "ordinal": null
+      },
+      {
+        "name": "wglGetProcAddress",
+        "ordinal": null
+      },
+      {
+        "name": "wglMakeCurrent",
+        "ordinal": null
+      }
+    ],
+    "SHELL32.dll": [
+      {
+        "name": "ShellExecuteW",
+        "ordinal": null
+      }
+    ],
+    "USER32.dll": [
+      {
+        "name": "CallWindowProcW",
+        "ordinal": null
+      },
+      {
+        "name": "ClientToScreen",
+        "ordinal": null
+      },
+      {
+        "name": "CloseClipboard",
+        "ordinal": null
+      },
+      {
+        "name": "DefWindowProcW",
+        "ordinal": null
+      },
+      {
+        "name": "EmptyClipboard",
+        "ordinal": null
+      },
+      {
+        "name": "GetAncestor",
+        "ordinal": null
+      },
+      {
+        "name": "GetAsyncKeyState",
+        "ordinal": null
+      },
+      {
+        "name": "GetCapture",
+        "ordinal": null
+      },
+      {
+        "name": "GetClientRect",
+        "ordinal": null
+      },
+      {
+        "name": "GetClipboardData",
+        "ordinal": null
+      },
+      {
+        "name": "GetCursorPos",
+        "ordinal": null
+      },
+      {
+        "name": "GetDC",
+        "ordinal": null
+      },
+      {
+        "name": "GetForegroundWindow",
+        "ordinal": null
+      },
+      {
+        "name": "GetKeyNameTextW",
+        "ordinal": null
+      },
+      {
+        "name": "GetKeyState",
+        "ordinal": null
+      },
+      {
+        "name": "GetKeyboardLayout",
+        "ordinal": null
+      },
+      {
+        "name": "GetMessageExtraInfo",
+        "ordinal": null
+      },
+      {
+        "name": "GetWindowLongPtrW",
+        "ordinal": null
+      },
+      {
+        "name": "GetWindowThreadProcessId",
+        "ordinal": null
+      },
+      {
+        "name": "IsWindowUnicode",
+        "ordinal": null
+      },
+      {
+        "name": "LoadCursorA",
+        "ordinal": null
+      },
+      {
+        "name": "MapVirtualKeyExW",
+        "ordinal": null
+      },
+      {
+        "name": "MonitorFromWindow",
+        "ordinal": null
+      },
+      {
+        "name": "OpenClipboard",
+        "ordinal": null
+      },
+      {
+        "name": "ReleaseCapture",
+        "ordinal": null
+      },
+      {
+        "name": "ReleaseDC",
+        "ordinal": null
+      },
+      {
+        "name": "ScreenToClient",
+        "ordinal": null
+      },
+      {
+        "name": "SetCapture",
+        "ordinal": null
+      },
+      {
+        "name": "SetClipboardData",
+        "ordinal": null
+      },
+      {
+        "name": "SetCursor",
+        "ordinal": null
+      },
+      {
+        "name": "SetCursorPos",
+        "ordinal": null
+      },
+      {
+        "name": "SetProcessDPIAware",
+        "ordinal": null
+      },
+      {
+        "name": "SetWindowLongPtrW",
+        "ordinal": null
+      },
+      {
+        "name": "TrackMouseEvent",
+        "ordinal": null
+      },
+      {
+        "name": "WindowFromDC",
+        "ordinal": null
+      }
+    ]
+  },
+  "exports": [
+    {
+      "name": "JNI_OnLoad",
+      "rva": "0x40e0"
+    },
+    {
+      "name": "Run",
+      "rva": "0x4e80"
+    }
+  ],
+  "classes": 65,
+  "class_rejections": 0,
+  "lua_runs": [
+    {
+      "class": "pienz/runtime/catalog_capture/hbcd406f24423c50ca584f1eba2956007b79a22cf386480fba0e04057a3848fcc/BuildNative",
+      "constant_index_in_utf8_list": 20,
+      "path": "lua\\java_BuildNative_020.lua",
+      "length": 3773
+    },
+    {
+      "class": "pienz/runtime/instant_transfers/h9c2ac2cc210850267112353a8466f8d0b0362d68668423fc72fa6a4f98789798/FishingTask",
+      "constant_index_in_utf8_list": 166,
+      "path": "lua\\java_FishingTask_166.lua",
+      "length": 337
+    },
+    {
+      "offset": 2230470,
+      "path": "lua\\offset_002208c6.lua",
+      "length": 3773
+    },
+    {
+      "offset": 2258571,
+      "path": "lua\\offset_0022768b.lua",
+      "length": 338
+    },
+    {
+      "offset": 2789600,
+      "path": "lua\\offset_002a90e0.lua",
+      "length": 22759
+    },
+    {
+      "offset": 2812736,
+      "path": "lua\\offset_002aeb40.lua",
+      "length": 4625
+    }
+  ]
+}

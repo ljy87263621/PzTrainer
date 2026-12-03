@@ -6,8 +6,45 @@ import zombie.network.GameClient;
 
 final class VehicleTools {
     private static long nextStart;
+    private static BaseVehicle selected;
+
+    static String select(IsoPlayer player) {
+        BaseVehicle vehicle = resolveNearest(player);
+        selected = vehicle;
+        return "PienZ 已锁定车辆目标：ID=" + vehicle.getId();
+    }
+
+    static void reset() { selected = null; }
+
+    static String selectedStatus(IsoPlayer player) {
+        BaseVehicle vehicle = validSelected(player) ? selected : null;
+        return vehicle == null ? "PienZ 车辆目标：未锁定" : "PienZ 车辆目标：ID=" + vehicle.getId();
+    }
+
+    static String spawnKey(IsoPlayer player) {
+        if (GameClient.client) {
+            throw new IllegalStateException("PienZ 车辆钥匙生成的联机事务链尚未迁移；当前只允许单机执行");
+        }
+        BaseVehicle vehicle = target(player);
+        if (player.getInventory() == null) throw new IllegalStateException("当前角色背包不可用");
+        var key = vehicle.createVehicleKey();
+        if (key == null || key.getKeyId() != vehicle.getKeyId())
+            throw new IllegalStateException("目标车辆未提供可生成的钥匙身份");
+        player.getInventory().AddItem(key);
+        return "已生成目标车辆钥匙：车辆 ID=" + vehicle.getId() + "，钥匙 ID=" + key.getKeyId();
+    }
+
     static BaseVehicle target(IsoPlayer player) {
-        if (player.getVehicle() != null) return player.getVehicle();
+        if (validSelected(player)) return selected;
+        if (player.getVehicle() != null) {
+            selected = player.getVehicle();
+            return selected;
+        }
+        selected = resolveNearest(player);
+        return selected;
+    }
+
+    private static BaseVehicle resolveNearest(IsoPlayer player) {
         BaseVehicle nearest = null;
         double best = 400;
         for (BaseVehicle vehicle : player.getCell().getVehicles()) {
@@ -17,6 +54,11 @@ final class VehicleTools {
         }
         if (nearest == null) throw new IllegalStateException("20 格内没有已加载车辆");
         return nearest;
+    }
+
+    private static boolean validSelected(IsoPlayer player) {
+        return selected != null && player != null && player.getCell() != null
+            && !selected.isRemovedFromWorld() && player.getCell().getVehicles().contains(selected);
     }
 
     static String execute(IsoPlayer player, String action) {

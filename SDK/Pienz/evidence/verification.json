@@ -1,0 +1,24 @@
+{
+  "classes": 65,
+  "modules": 21,
+  "class_major_versions": [
+    69
+  ],
+  "class_bytes": 494414,
+  "native_functions": 2317,
+  "native_statuses": {
+    "ok": 2317
+  },
+  "executable_section_function_candidates": 2316,
+  "suspicious_non_executable_functions": [
+    "26d1397d8"
+  ],
+  "checks": [
+    "DLL SHA256 matches pe.json",
+    "all class slices match DLL byte-for-byte",
+    "all class SHA256 match",
+    "JAR entries match raw classes",
+    "both Java outputs cover every class",
+    "native index entries resolve to exported function headers"
+  ]
+}

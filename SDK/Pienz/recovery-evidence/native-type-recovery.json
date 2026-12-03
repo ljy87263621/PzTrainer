@@ -1,0 +1,104 @@
+[
+  {
+    "address": "26cf740c0",
+    "name": "PienzContext_nativeAvailable",
+    "prototype": "jobjectArray PienzContext_nativeAvailable(JNIEnv_ * env, jclass arg1, int arg2, int arg3, jobject arg4, jobject arg5, jobject arg6, uchar arg7)",
+    "file": "typed-native\\PienzContext_nativeAvailable.c"
+  },
+  {
+    "address": "26cf72a80",
+    "name": "PienzContext_nativeBegin",
+    "prototype": "void PienzContext_nativeBegin(JNIEnv_ * env, jclass arg1, int arg2, int arg3, int arg4, jobject arg5, jobject arg6, jobject arg7, uchar arg8, jobject arg9)",
+    "file": "typed-native\\PienzContext_nativeBegin.c"
+  },
+  {
+    "address": "26cf73920",
+    "name": "PienzContext_nativeInvoke",
+    "prototype": "void PienzContext_nativeInvoke(JNIEnv_ * env, jclass arg1, int arg2, int arg3, int arg4, jobject arg5, jobject arg6, jobject arg7, uchar arg8, jstring arg9)",
+    "file": "typed-native\\PienzContext_nativeInvoke.c"
+  },
+  {
+    "address": "26ce83790",
+    "name": "PienzDllMain",
+    "prototype": "int PienzDllMain(void * arg0, int arg1, void * arg2)",
+    "file": "typed-native\\PienzDllMain.c"
+  },
+  {
+    "address": "26ce84e80",
+    "name": "Run",
+    "prototype": "int Run(void * arg0)",
+    "file": "typed-native\\Run.c"
+  },
+  {
+    "address": "26ce840e0",
+    "name": "JNI_OnLoad",
+    "prototype": "int JNI_OnLoad(JavaVM_ * vm, void * arg1)",
+    "file": "typed-native\\JNI_OnLoad.c"
+  },
+  {
+    "address": "26cf71ef0",
+    "name": "PienzStartRuntimeThread",
+    "prototype": "undefined PienzStartRuntimeThread()",
+    "file": "typed-native\\PienzStartRuntimeThread.c"
+  },
+  {
+    "address": "26ced70a0",
+    "name": "PienzRuntimeThread",
+    "prototype": "int PienzRuntimeThread(void * arg0)",
+    "file": "typed-native\\PienzRuntimeThread.c"
+  },
+  {
+    "address": "26cff3d00",
+    "name": "PienzRunWithJvmThreadAttachment",
+    "prototype": "undefined PienzRunWithJvmThreadAttachment()",
+    "file": "typed-native\\PienzRunWithJvmThreadAttachment.c"
+  },
+  {
+    "address": "26cff2e70",
+    "name": "PienzEnsureScopedJniEnvironment",
+    "prototype": "JNIEnv_ * PienzEnsureScopedJniEnvironment(PienzJniScope * scope)",
+    "file": "typed-native\\PienzEnsureScopedJniEnvironment.c"
+  },
+  {
+    "address": "26cff2c60",
+    "name": "PienzEnsureThreadAttachment",
+    "prototype": "uchar PienzEnsureThreadAttachment(PienzJniScope * scope)",
+    "file": "typed-native\\PienzEnsureThreadAttachment.c"
+  },
+  {
+    "address": "26cff2d40",
+    "name": "PienzEnsureLocalFrame",
+    "prototype": "uchar PienzEnsureLocalFrame(PienzJniScope * scope)",
+    "file": "typed-native\\PienzEnsureLocalFrame.c"
+  },
+  {
+    "address": "26cff2fc0",
+    "name": "PienzEnsureScopedJvmti",
+    "prototype": "void * PienzEnsureScopedJvmti(PienzJniScope * scope)",
+    "file": "typed-native\\PienzEnsureScopedJvmti.c"
+  },
+  {
+    "address": "26cf74b10",
+    "name": "PienzInstallContextCallbacks",
+    "prototype": "undefined PienzInstallContextCallbacks()",
+    "file": "typed-native\\PienzInstallContextCallbacks.c"
+  },
+  {
+    "address": "26cf64f00",
+    "name": "PienzLoadSystemFont",
+    "prototype": "undefined PienzLoadSystemFont()",
+    "file": "typed-native\\PienzLoadSystemFont.c"
+  },
+  {
+    "address": "26cee7030",
+    "name": "PienzSwapBuffersHook",
+    "prototype": "int PienzSwapBuffersHook(void * arg0)",
+    "file": "typed-native\\PienzSwapBuffersHook.c"
+  },
+  {
+    "address": "26d044070",
+    "name": "PienzInstallSwapBuffersHook",
+    "prototype": "undefined PienzInstallSwapBuffersHook()",
+    "file": "typed-native\\PienzInstallSwapBuffersHook.c"
+  }
+]

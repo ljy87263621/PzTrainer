@@ -233,7 +233,7 @@ bool StartTakePillAction(JNIEnv* env, jobject player, jobject item,
         env->SetObjectArrayElement(arguments, 1, item);
     }
 
-    // Build 42.20.2's vanilla ISTakePillAction asks DrainableComboItem for the
+    // Build 42.21.0's vanilla ISTakePillAction asks DrainableComboItem for the
     // Food-only getEatTime() method unless this local construction is instant.
     // The server consumes the serialized action table and does not reconstruct it.
     jobject previous_access = env->GetObjectField(player, g_bindings.access_level);

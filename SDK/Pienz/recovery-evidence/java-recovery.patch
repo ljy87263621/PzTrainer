@@ -1,0 +1,319 @@
+--- java-vineflower/pienz/runtime/instant_transfers/h9c2ac2cc210850267112353a8466f8d0b0362d68668423fc72fa6a4f98789798/CarryWeight.java
++++ recovered-java/pienz/runtime/instant_transfers/h9c2ac2cc210850267112353a8466f8d0b0362d68668423fc72fa6a4f98789798/CarryWeight.java
+@@ -351,7 +351,7 @@
+    }
+ 
+    private static boolean removeMarked(boolean var0) {
+-      ArrayList var1 = new ArrayList();
++      ArrayList<Food> var1 = new ArrayList<>();
+       int var2 = InstantTransfers.inventoryItems(sessionPlayer);
+ 
+       try {
+--- java-vineflower/pienz/runtime/instant_transfers/h9c2ac2cc210850267112353a8466f8d0b0362d68668423fc72fa6a4f98789798/FishingTask.java
++++ recovered-java/pienz/runtime/instant_transfers/h9c2ac2cc210850267112353a8466f8d0b0362d68668423fc72fa6a4f98789798/FishingTask.java
+@@ -296,7 +296,7 @@
+             nextCatalog = var2 + 10000000000L;
+             KahluaTable var4 = fishingTable();
+             if (var4 != null && var4.rawget("fishes") instanceof KahluaTable var5) {
+-               ArrayList var11 = new ArrayList();
++               ArrayList<String> var11 = new ArrayList<>();
+ 
+                for (int var7 = 1; var7 <= var5.len(); var7++) {
+                   if (var5.rawget((double)var7) instanceof KahluaTable var8 && var8.rawget("itemType") instanceof String var9) {
+--- java-vineflower/pienz/runtime/instant_transfers/h9c2ac2cc210850267112353a8466f8d0b0362d68668423fc72fa6a4f98789798/ContainerWeight.java
++++ recovered-java/pienz/runtime/instant_transfers/h9c2ac2cc210850267112353a8466f8d0b0362d68668423fc72fa6a4f98789798/ContainerWeight.java
+@@ -614,7 +614,7 @@
+    private static void reconcile(ItemContainer var0) {
+       String var1 = targetId(var0);
+       if (var1 != null && targets.containsKey(var1)) {
+-         ArrayList var2 = null;
++         ArrayList<Food> var2 = null;
+          Food var3 = null;
+ 
+          for (InventoryItem var5 : var0.getItems()) {
+@@ -1164,7 +1164,7 @@
+ 
+    private static boolean auditInventory() {
+       boolean var0 = true;
+-      ArrayList var1 = new ArrayList();
++      ArrayList<Food> var1 = new ArrayList<>();
+       boolean var2 = false;
+       int var3 = InstantTransfers.inventoryItems(player);
+ 
+@@ -1245,7 +1245,7 @@
+ 
+       String var2 = targetId(var0);
+       refreshLabel(var0, var2);
+-      ArrayList var3 = new ArrayList();
++      ArrayList<Food> var3 = new ArrayList<>();
+ 
+       for (InventoryItem var5 : var0.getItems()) {
+          if (var5 instanceof Food var6 && "Base.Cherry".equals(var6.getFullType()) && var6 != pendingCherry) {
+--- java-vineflower/pienz/runtime/creator/h14f55acf6c7fa7ec7aaed8d4f94858076016c658a6243dafedf274da3484cec0/CreatorTransfer.java
++++ recovered-java/pienz/runtime/creator/h14f55acf6c7fa7ec7aaed8d4f94858076016c658a6243dafedf274da3484cec0/CreatorTransfer.java
+@@ -280,9 +280,10 @@
+             var0xx.rawset(var1[var3], var4);
+          }
+ 
+-         if (!(var4 instanceof KahluaTable var0xx)) {
++         if (!(var4 instanceof KahluaTable)) {
+             throw new IllegalArgumentException("Creator overlapping field");
+          }
++         var0xx = (KahluaTable)var4;
+       }
+ 
+       var0xx.rawset(var1[var1.length - 1], var2);
+--- java-vineflower/pienz/runtime/instant_transfers/h9c2ac2cc210850267112353a8466f8d0b0362d68668423fc72fa6a4f98789798/VehicleKeySpawn.java
++++ recovered-java/pienz/runtime/instant_transfers/h9c2ac2cc210850267112353a8466f8d0b0362d68668423fc72fa6a4f98789798/VehicleKeySpawn.java
+@@ -313,7 +313,7 @@
+          long var2 = System.nanoTime();
+          if (var2 >= nextAudit) {
+             nextAudit = var2 + 10000000000L;
+-            ArrayList var4 = new ArrayList();
++            ArrayList<IsoDeadBody> var4 = new ArrayList<>();
+ 
+             for (IsoChunkMap var8 : var0.getCell().chunkMap) {
+                if (var8 != null && !var8.ignore && var8.getChunks() != null) {
+--- java-vineflower/pienz/runtime/catalog_capture/hbcd406f24423c50ca584f1eba2956007b79a22cf386480fba0e04057a3848fcc/BuildTileCatalog.java
++++ recovered-java/pienz/runtime/catalog_capture/hbcd406f24423c50ca584f1eba2956007b79a22cf386480fba0e04057a3848fcc/BuildTileCatalog.java
+@@ -31,7 +31,7 @@
+    }
+ 
+    private static Map<Integer, String> origins() {
+-      HashMap var0 = new HashMap();
++      HashMap<Integer, String> var0 = new HashMap<>();
+ 
+       for (int var4 : new int[]{1, 2, 4, 5, 6, 8}) {
+          var0.put(var4, "pz-vanilla");
+--- java-vineflower/pienz/runtime/inventory_features/hbfd44be651313128859e17ec50768f5432a28933cdbe2e2371fb772ea2e88d70/InventoryPackets.java
++++ recovered-java/pienz/runtime/inventory_features/hbfd44be651313128859e17ec50768f5432a28933cdbe2e2371fb772ea2e88d70/InventoryPackets.java
+@@ -9,6 +9,7 @@
+ import zombie.inventory.InventoryItem;
+ import zombie.inventory.ItemContainer;
+ import zombie.network.PacketTypes.PacketType;
++import zombie.network.packets.INetworkPacket;
+ import zombie.network.packets.ItemStatsPacket;
+ import zombie.network.packets.SyncHandWeaponFieldsPacket;
+ import zombie.network.packets.SyncItemFieldsPacket;
+@@ -45,7 +46,7 @@
+          throw new IllegalStateException("Inventory: stale packet owner");
+       }
+ 
+-      Object var7;
++      INetworkPacket var7;
+       if (var2 == PacketType.SyncItemFields) {
+          if (this.itemFields == null) {
+             this.itemFields = new SyncItemFieldsPacket();
+--- java-vineflower/pienz/runtime/world_map_geometry/hc900eaf9460f4ef596be1c7a32b809f7ed7fa4471c42476e044eee3a417f8a8f/WorldMapGeometry.java
++++ recovered-java/pienz/runtime/world_map_geometry/hc900eaf9460f4ef596be1c7a32b809f7ed7fa4471c42476e044eee3a417f8a8f/WorldMapGeometry.java
+@@ -307,7 +307,7 @@
+          return false;
+       }
+ 
+-      Object var4 = var1;
++      UIElement var4 = var1;
+       int var5 = 0;
+ 
+       while (var5 <= 32) {
+--- java-vineflower/pienz/runtime/catalog_capture/hbcd406f24423c50ca584f1eba2956007b79a22cf386480fba0e04057a3848fcc/CatalogEpochHooks.java
++++ recovered-java/pienz/runtime/catalog_capture/hbcd406f24423c50ca584f1eba2956007b79a22cf386480fba0e04057a3848fcc/CatalogEpochHooks.java
+@@ -34,7 +34,7 @@
+ 
+       ClassModel var2 = FORMAT.parse(var0);
+ 
+-      Set var3 = switch (var2.thisClass().asInternalName()) {
++      Set<String> var3 = switch (var2.thisClass().asInternalName()) {
+          case "zombie/core/Core" -> Set.of("ResetLua");
+          case "zombie/scripting/ScriptManager" -> Set.of("ReloadScripts");
+          case "zombie/Lua/LuaManager$GlobalObject" -> Set.of("reloadLuaFile");
+--- java-vineflower/pienz/runtime/context_menu/h0cd53ad19aa4b11590423a507d3986b2161ed58e0e46a9afb7b16c46f198dc7d/ContextMenuBridge.java
++++ recovered-java/pienz/runtime/context_menu/h0cd53ad19aa4b11590423a507d3986b2161ed58e0e46a9afb7b16c46f198dc7d/ContextMenuBridge.java
+@@ -387,7 +387,7 @@
+    private static void deleteItems(KahluaTable var0) {
+       UdpConnection var1 = GameClient.connection;
+       if (var0 != null && connected()) {
+-         IdentityHashMap var2 = new IdentityHashMap();
++         IdentityHashMap<ItemContainer, ArrayList<InventoryItem>> var2 = new IdentityHashMap<>();
+          IdentityHashMap var3 = new IdentityHashMap();
+          int var4 = 1;
+ 
+@@ -397,15 +397,15 @@
+             }
+          }
+ 
+-         ArrayList var12 = new ArrayList(var2.entrySet());
++         ArrayList<Entry<ItemContainer, ArrayList<InventoryItem>>> var12 = new ArrayList<>(var2.entrySet());
+          var12.sort((var0x, var1x) -> Integer.compare(depth((ItemContainer)var1x.getKey()), depth((ItemContainer)var0x.getKey())));
+ 
+          try {
+-            for (Entry var14 : var12) {
++            for (Entry<ItemContainer, ArrayList<InventoryItem>> var14 : var12) {
+                ItemContainer var15 = (ItemContainer)var14.getKey();
+                ArrayList var8 = new ArrayList(128);
+ 
+-               for (InventoryItem var10 : (ArrayList)var14.getValue()) {
++               for (InventoryItem var10 : var14.getValue()) {
+                   if (var10.getContainer() == var15 && deletable(var10)) {
+                      var8.add(var10);
+                      if (var8.size() == 128) {
+@@ -462,7 +462,7 @@
+          KahluaTable var4 = LuaManager.platform.newTable();
+          var4.rawset(1, var0);
+          var4.rawset(2, environment);
+-         var4.rawset(3, generation);
++         var4.rawset(3, (Object)generation);
+          var4.rawset(4, var2);
+          var4.rawset(5, var3);
+          var4.rawset(6, inventoryClosure);
+--- java-vineflower/pienz/runtime/inventory_features/hbfd44be651313128859e17ec50768f5432a28933cdbe2e2371fb772ea2e88d70/InventoryFeatures.java
++++ recovered-java/pienz/runtime/inventory_features/hbfd44be651313128859e17ec50768f5432a28933cdbe2e2371fb772ea2e88d70/InventoryFeatures.java
+@@ -154,8 +154,8 @@
+          var4 = this.repairFailed;
+       }
+ 
+-      RuntimeException var38 = null;
+-      RuntimeException var6 = null;
++      Throwable var38 = null;
++      Throwable var6 = null;
+ 
+       try {
+          InventoryPackets.requireGameThread();
+@@ -588,7 +588,7 @@
+          return null;
+       }
+ 
+-      ArrayList var4 = selectedItems(var1);
++      ArrayList<InventoryItem> var4 = selectedItems(var1);
+       ArrayList var5 = refillRegistry();
+       if (var4 != null && var5 != null) {
+          boolean[] var6 = new boolean[var5.size()];
+@@ -620,7 +620,7 @@
+             return var7 ? new String[0][] : null;
+          }
+ 
+-         HashMap var15 = new HashMap();
++         HashMap<String, Integer> var15 = new HashMap<>();
+          if (var7) {
+             var15.put("Automatic", 1);
+          }
+@@ -631,7 +631,7 @@
+             }
+          }
+ 
+-         ArrayList var17 = new ArrayList();
++         ArrayList<String[]> var17 = new ArrayList<>();
+          if (var7) {
+             var17.add(new String[]{null, "Automatic"});
+          }
+@@ -743,7 +743,7 @@
+          return -1;
+       }
+ 
+-      ArrayList var5 = selectedItems(var1);
++      ArrayList<InventoryItem> var5 = selectedItems(var1);
+       if (var5 != null && Fluid.FluidsInitialized()) {
+          ArrayList var6 = var2 == null ? refillRegistry() : null;
+          Fluid var7 = var2 == null ? null : Fluid.Get(var2);
+--- java-vineflower/pienz/runtime/player_info/h88da9e536e5f219b007312a12199c3c69f303318f3b4ccb8db11108d03e73082/PlayerPositionHooks.java
++++ recovered-java/pienz/runtime/player_info/h88da9e536e5f219b007312a12199c3c69f303318f3b4ccb8db11108d03e73082/PlayerPositionHooks.java
+@@ -41,7 +41,7 @@
+          throw new IllegalArgumentException("Unexpected position target");
+       }
+ 
+-      Set var5 = var4
++      Set<String> var5 = var4
+          ? Set.of("receiveWorldMapPlayerPosition", "rememberPlayerPosition", "receivePlayerTimeout", "connectionLost", "receiveSyncRadioData")
+          : Set.of("UpdateChannelsRoaming");
+ 
+@@ -86,7 +86,7 @@
+       for (String var8 : var5) {
+          boolean var9 = var8.equals("receiveSyncRadioData") || var8.equals("UpdateChannelsRoaming");
+          var12 = FORMAT.transformClass(
+-            FORMAT.parse(var12), ClassTransform.transformingMethodBodies(var1x -> var1x.methodName().equalsString(var13), new PlayerPositionHooks(var9))
++            FORMAT.parse(var12), ClassTransform.transformingMethodBodies(var1x -> var1x.methodName().equalsString(var8), new PlayerPositionHooks(var9))
+          );
+       }
+ 
+--- java-vineflower/pienz/runtime/connection_state_hooks/h49e6272027ac71f38e5db508d87392f635c528a38dc38f73c1d4844d5a85aa39/ConnectionStateHooks.java
++++ recovered-java/pienz/runtime/connection_state_hooks/h49e6272027ac71f38e5db508d87392f635c528a38dc38f73c1d4844d5a85aa39/ConnectionStateHooks.java
+@@ -233,7 +233,7 @@
+ 
+    private static byte[] transformPlayerConnect(ClassModel var0, byte[] var1, boolean var2) {
+       MethodModel var3 = method(var0, "write", CONNECT_WRITE);
+-      List var4 = var3.code().orElseThrow().elementList();
++      List<CodeElement> var4 = var3.code().orElseThrow().elementList();
+       long var5 = var4.stream().filter(ConnectionStateHooks::playerConnectFlagsRead).count();
+       long var7 = var4.stream().filter(ConnectionStateHooks::applyPlayerConnectFlagsCall).count();
+       if (var5 == 1L && var7 <= 1L) {
+@@ -254,14 +254,14 @@
+ 
+    private static byte[] transformClientFlagReceiver(ClassModel var0, byte[] var1, boolean var2, String var3, MethodTypeDesc var4, int var5) {
+       MethodModel var6 = method(var0, var3, var4);
+-      List var7 = var6.code().orElseThrow().elementList();
++      List<CodeElement> var7 = var6.code().orElseThrow().elementList();
+       long var8 = var7.stream().filter(var0x -> var0x instanceof ReturnInstruction var1x && var1x.opcode() == Opcode.RETURN).count();
+       long var10 = var7.stream().filter(ConnectionStateHooks::clearClientPlayerFlagsCall).count();
+       if (var8 != 0L && (var10 == 0L || var10 == var8)) {
+          if (var10 == var8 == var2) {
+             return var1;
+          } else {
+-            byte[] var12 = FORMAT.transformClass(var0, ClassTransform.transformingMethodBodies(var1x -> var1x == var3, new ConnectionStateHooks(var2, var5)));
++            byte[] var12 = FORMAT.transformClass(var0, ClassTransform.transformingMethodBodies(var1x -> var1x == var6, new ConnectionStateHooks(var2, var5)));
+             if (!FORMAT.verify(var12).isEmpty()) {
+                throw new VerifyError("Invalid client player-flags transformation");
+             } else {
+@@ -277,7 +277,7 @@
+       byte[] var3 = transformClientFlagReceiver(var0, var1, var2, "processClient", EXTRA_INFO_PROCESS, 8);
+       ClassModel var4 = FORMAT.parse(var3);
+       MethodModel var5 = method(var4, "setData", EXTRA_INFO_SET_DATA);
+-      List var6 = var5.code().orElseThrow().elementList();
++      List<CodeElement> var6 = var5.code().orElseThrow().elementList();
+       long var7 = var6.stream().filter(ConnectionStateHooks::extraInfoNoClipWrite).count();
+       long var9 = var6.stream().filter(ConnectionStateHooks::filterExtraInfoNoClipCall).count();
+       long var11 = var6.stream().filter(ConnectionStateHooks::extraInfoZombiesDontAttackWrite).count();
+@@ -289,7 +289,7 @@
+          } else if (var15 == var2) {
+             return var3;
+          } else {
+-            byte[] var16 = FORMAT.transformClass(var4, ClassTransform.transformingMethodBodies(var1x -> var1x == var3, new ConnectionStateHooks(var2, 9)));
++            byte[] var16 = FORMAT.transformClass(var4, ClassTransform.transformingMethodBodies(var1x -> var1x == var5, new ConnectionStateHooks(var2, 9)));
+             if (!FORMAT.verify(var16).isEmpty()) {
+                throw new VerifyError("Invalid ExtraInfo no-clip transformation");
+             } else {
+@@ -303,7 +303,7 @@
+ 
+    private static byte[] transformNetworkState(ClassModel var0, byte[] var1, boolean var2) {
+       MethodModel var3 = method(var0, "send", NETWORK_STATE_SEND);
+-      List var4 = var3.code().orElseThrow().elementList();
++      List<CodeElement> var4 = var3.code().orElseThrow().elementList();
+       long var5 = var4.stream().filter(var0x -> var0x instanceof ReturnInstruction var1x && var1x.opcode() == Opcode.RETURN).count();
+       long var7 = var4.stream().filter(ConnectionStateHooks::beforeNetworkStateSendCall).count();
+       long var9 = var4.stream().filter(ConnectionStateHooks::afterNetworkStateSendCall).count();
+@@ -323,7 +323,7 @@
+ 
+    private static byte[] transformCheatIndicator(ClassModel var0, byte[] var1, boolean var2) {
+       MethodModel var3 = method(var0, "isCheatSet", IS_CHEAT_SET);
+-      List var4 = var3.code().orElseThrow().elementList();
++      List<CodeElement> var4 = var3.code().orElseThrow().elementList();
+       long var5 = var4.stream().filter(var0x -> var0x instanceof ReturnInstruction var1x && var1x.opcode() == Opcode.IRETURN).count();
+       long var7 = var4.stream().filter(ConnectionStateHooks::filterCheatIndicatorCall).count();
+       if (var5 != 0L && (var7 == 0L || var7 == var5)) {
+--- java-vineflower/pienz/runtime/instant_transfers/h9c2ac2cc210850267112353a8466f8d0b0362d68668423fc72fa6a4f98789798/QueuedItemTransactionPacket.java
++++ recovered-java/pienz/runtime/instant_transfers/h9c2ac2cc210850267112353a8466f8d0b0362d68668423fc72fa6a4f98789798/QueuedItemTransactionPacket.java
+@@ -6,7 +6,6 @@
+ import se.krka.kahlua.vm.KahluaTableIterator;
+ import zombie.characters.IsoPlayer;
+ import zombie.core.TransactionManager;
+-import zombie.core.Transaction.TransactionEntry;
+ import zombie.core.Transaction.TransactionState;
+ import zombie.inventory.InventoryItem;
+ import zombie.inventory.ItemContainer;
+@@ -24,7 +23,7 @@
+    }
+ 
+    static QueuedItemTransactionPacket prepare(IsoPlayer var0, KahluaTable var1, ItemContainer var2, ItemContainer var3) {
+-      List var4 = extractItems(var1);
++      List<InventoryItem> var4 = extractItems(var1);
+ 
+       for (InventoryItem var6 : var4) {
+          int var7 = TransactionManager.getItemId(var6, var2);

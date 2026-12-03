@@ -6,6 +6,7 @@ import zombie.network.GameClient;
 // PienZ's godmode is a connection option, latched when ConnectPacket is written.
 public final class GodModeConnection {
     private static volatile boolean requested, sent, acknowledged;
+    private static volatile boolean maskZombiesDontAttack;
     private static Object connection;
 
     public static synchronized int configure(boolean enabled) {
@@ -22,6 +23,14 @@ public final class GodModeConnection {
         connection = GameClient.connection;
         acknowledged = false; sent = true;
         return flags(original, requested);
+    }
+
+    public static synchronized void configureZombiesDontAttack(boolean enabled) {
+        maskZombiesDontAttack = enabled;
+    }
+
+    public static boolean filterZombiesDontAttack(boolean original) {
+        return maskZombiesDontAttack ? false : original;
     }
 
     public static byte flags(byte original, boolean enabled) { return (byte)(enabled ? original | 1 : original); }

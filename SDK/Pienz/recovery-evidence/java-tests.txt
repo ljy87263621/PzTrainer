@@ -1,0 +1,17 @@
+PASS class verification and descriptor resolution 65
+PASS CreatorTransfer nested, flat, empty and overlapping paths in both versions
+PASS transform CatalogEpochHooks zombie/core/Core
+PASS transform CatalogEpochHooks zombie/scripting/ScriptManager
+PASS transform CatalogEpochHooks zombie/Lua/LuaManager$GlobalObject
+PASS transform CatalogEpochHooks zombie/core/Translator
+MATCH original rejection PlayerPositionHooks repeated zombie/network/GameClient: java.lang.IllegalArgumentException: Position writer shape changed: receivePlayerTimeout
+PASS transform PlayerPositionHooks zombie/network/GameClient
+MATCH original rejection PlayerPositionHooks repeated zombie/core/raknet/VoiceManager: java.lang.IllegalArgumentException: Position writer shape changed: UpdateChannelsRoaming
+PASS transform PlayerPositionHooks zombie/core/raknet/VoiceManager
+PASS transform ConnectionStateHooks zombie/network/packets/connection/ConnectPacket
+PASS transform ConnectionStateHooks zombie/network/packets/connection/ConnectedPacket
+PASS transform ConnectionStateHooks zombie/network/packets/ExtraInfoPacket
+PASS transform ConnectionStateHooks zombie/characters/NetworkState
+MATCH original rejection ConnectionStateHooks removed zombie/characters/IsoGameCharacter: java.lang.VerifyError: Invalid local cheat-indicator transformation
+PASS transform ConnectionStateHooks zombie/characters/IsoGameCharacter
+PASS differential checks 52

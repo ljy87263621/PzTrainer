@@ -32,11 +32,13 @@ $jdkCandidates = @(
 
 $resolvedGameRoot = First-ExistingPath $gameCandidates
 $resolvedJdkRoot = First-ExistingPath $jdkCandidates
+$gameJarPath = if ($resolvedGameRoot) { Join-Path $resolvedGameRoot 'projectzomboid.jar' } else { $null }
 $javacPath = if ($resolvedJdkRoot) { Join-Path $resolvedJdkRoot 'bin\\javac.exe' } else { $null }
 $jdkVersion = if ($javacPath -and (Test-Path -LiteralPath $javacPath)) { (& $javacPath -version 2>&1 | Out-String).Trim() } else { $null }
 $jdkMajor = if ($jdkVersion -match '([0-9]+)') { [int]$Matches[1] } else { 0 }
 $msvcWrapper = First-ExistingPath @(
     $env:PZ_MSVC_WRAPPER
+    'D:\Develope\Tools\CodexToolchain\codex-msvc.cmd'
 )
 $msbuild = Get-Command msbuild.exe -ErrorAction SilentlyContinue
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
@@ -45,7 +47,13 @@ $vswhereAvailable = Test-Path -LiteralPath $vswhere
 $checks = [ordered]@{
     Repository = $repoRoot
     GameRoot = $resolvedGameRoot
-    GameJar = if ($resolvedGameRoot) { Test-Path (Join-Path $resolvedGameRoot 'projectzomboid.jar') } else { $false }
+    GameJar = if ($gameJarPath) { Test-Path $gameJarPath } else { $false }
+    GameJarSha256 = if ($gameJarPath -and (Test-Path -LiteralPath $gameJarPath)) {
+        (Get-FileHash -LiteralPath $gameJarPath -Algorithm SHA256).Hash
+    } else { $null }
+    GameJarBytes = if ($gameJarPath -and (Test-Path -LiteralPath $gameJarPath)) {
+        (Get-Item -LiteralPath $gameJarPath).Length
+    } else { $null }
     GameNative = if ($resolvedGameRoot) { Test-Path (Join-Path $resolvedGameRoot 'PZBullet64.dll') } else { $false }
     GameJre = if ($resolvedGameRoot) { Test-Path (Join-Path $resolvedGameRoot 'jre64\bin\java.exe') } else { $false }
     JdkRoot = $resolvedJdkRoot

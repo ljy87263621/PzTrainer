@@ -138,7 +138,7 @@ public final class PlayerOverridesJvmTest {
         if (!configure.invoke(null, false).equals(2)) throw new AssertionError("Connected godmode was not locked");
         GameClient.connection = null; GameClient.client = false;
         if (!configure.invoke(null, false).equals(1)) throw new AssertionError("Disconnect did not unlock godmode");
-        System.out.println("Production JVMTI installer: five game classes retransformed; system-loader helpers resolve; repeated install passed.");
+        System.out.println("Production JVMTI installer: seven game classes retransformed; system-loader helpers resolve; repeated install passed.");
         System.out.println("Transformed game methods: carry/root-capacity, server echo, other-player isolation, disable restoration and connection-packet godmode lifecycle passed (isolated objects, no server).");
     }
 }

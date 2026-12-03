@@ -378,6 +378,14 @@ void DrawEditor(const bridge::PlayerEffectStatus& status,
             components::RoundedTooltip(
                 "通过普通 Drink 包由服务端修改本人属性，不使用管理员指令。"
             );
+        } else if (multiplayer &&
+                   status.server_stat_change_packet_available &&
+                   !status.server_stat_sync_via_capability &&
+                   ImGui::IsItemHovered()) {
+            components::RoundedTooltip(
+                settings::Translate(
+                    "当前角色没有 CanModifyBodyStats；使用原版 ChangePlayerStats 间接提交路径，服务器仍会最终校验，退出重进后以服务器状态为准。")
+            );
         } else if (multiplayer && !status.server_stat_sync_available &&
             ImGui::IsItemHovered()) {
             components::RoundedTooltip(

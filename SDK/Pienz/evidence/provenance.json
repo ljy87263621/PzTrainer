@@ -1,0 +1,37 @@
+{
+  "source_zip": "C:\\Users\\ljy87\\Downloads\\PienZ v6.1_[unknowncheats.me]_.zip",
+  "zip_sha256": "651aab9a0bec20fa03cba537155b69ce4b85346c2a4f987846b068d72d7115ac",
+  "zip_dll_byte_equal": true,
+  "baseline_commit": "66514041d243f7972d3447cd20d5d026e8a42079",
+  "branch": "beta",
+  "tools": {
+    "ghidra": {
+      "version": "12.1.2",
+      "path": "D:\\Develope\\Tools\\ghidra_12.1.2_PUBLIC"
+    },
+    "cfr": {
+      "version": "0.152",
+      "path": "D:\\Develope\\Tools\\CFR\\cfr-0.152.jar",
+      "source": "https://www.benf.org/other/cfr/cfr-0.152.jar",
+      "sha256": "f686e8f3ded377d7bc87d216a90e9e9512df4156e75b06c655a16648ae8765b2"
+    },
+    "vineflower": {
+      "version": "1.12.0",
+      "path": "D:\\Develope\\Tools\\Vineflower\\vineflower-1.12.0.jar",
+      "source": "https://github.com/Vineflower/vineflower/releases/tag/1.12.0",
+      "sha256": "1dfcfe974395734fa467ce620661c7623d05ba83670de0529b1fbd63ff548b9d"
+    },
+    "python": {
+      "version": "3.13.14",
+      "path": "D:\\Develope\\Python313\\python.exe"
+    },
+    "pefile": {
+      "version": "2024.8.26"
+    }
+  },
+  "notes": [
+    "Ghidra project uses automatic analysis with 900-second file analysis budget; each function decompilation has 45-second timeout.",
+    "Target DLL and its embedded Java were not executed.",
+    "The re-created embedded-classes.jar is a container of extracted class slices, not an original vendor archive."
+  ]
+}

@@ -960,7 +960,7 @@ const FrameSnapshot& CollectFrameSnapshot(
     if (!InitializeBindings(env)) {
         ClearException(env);
         g_frame.gate_status = GateStatus::Error;
-        g_frame.gate_message = std::string("Build 42.20 JNI 签名解析失败：") + g_binding_error;
+        g_frame.gate_message = std::string("Build 42.21 JNI 签名解析失败：") + g_binding_error;
         g_frame.zombies.clear();
         g_frame.players.clear();
         g_frame.animals.clear();
@@ -983,7 +983,10 @@ const FrameSnapshot& CollectFrameSnapshot(
         return g_frame;
     }
 
-    SetGate(GateStatus::SinglePlayerAllowed, "游戏世界已连接，只读 ESP 可用");
+    // The historical enum name is retained for ABI/config compatibility. This
+    // path is also used by a multiplayer client; the player map below is read
+    // when GameClient.client is true.
+    SetGate(GateStatus::SinglePlayerAllowed, "游戏世界已连接，只读 ESP 可用（单机/联机）");
     if (!collect_zombies && !collect_players && !collect_animals && !collect_vehicles) {
         env->DeleteLocalRef(world);
         env->DeleteLocalRef(player);
@@ -1388,7 +1391,7 @@ const char* GateStatusLabel(GateStatus status) {
     switch (status) {
         case GateStatus::Initializing: return "初始化";
         case GateStatus::WaitingForWorld: return "等待游戏世界";
-        case GateStatus::SinglePlayerAllowed: return "游戏中：已允许";
+        case GateStatus::SinglePlayerAllowed: return "游戏中：已允许（单机/联机）";
         case GateStatus::BlockedMultiplayer: return "联机：已阻止";
         case GateStatus::Error: return "接口错误：已禁用";
     }

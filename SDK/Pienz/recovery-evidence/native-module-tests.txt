@@ -1,0 +1,1 @@
+﻿PASS JVM attachment: 10 cases (existing/new thread, failure, nulls, exception cleanup)

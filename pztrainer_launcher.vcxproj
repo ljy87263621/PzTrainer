@@ -31,6 +31,7 @@
     <VmProtectLibraryPath Condition="'$(EnableVmProtectMarkers)'=='true'">$(VmProtectRoot)\Lib\Windows;</VmProtectLibraryPath>
     <VmProtectDefines Condition="'$(EnableVmProtectMarkers)'=='true'">PZ_ENABLE_VMP_MARKERS;</VmProtectDefines>
     <CompatibilityTestDefines Condition="'$(CompatibilityTestBuild)'=='true'">PZ_COMPAT_TEST_BUILD;</CompatibilityTestDefines>
+    <FarmingTestDefines Condition="'$(FarmingTestBuild)'=='true'">PZ_FARMING_TEST_BUILD;</FarmingTestDefines>
     <VmProtectLibraries Condition="'$(EnableVmProtectMarkers)'=='true'">VMProtectSDK64.lib;</VmProtectLibraries>
     <EmbeddedTrainerResourcePath Condition="'$(EmbeddedTrainerDllPath)'!=''">$([System.String]::Copy('$(EmbeddedTrainerDllPath)').Replace('\','/'))</EmbeddedTrainerResourcePath>
   </PropertyGroup>
@@ -41,7 +42,7 @@
     <ClCompile>
       <WarningLevel>Level4</WarningLevel>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>$(CompatibilityTestDefines)$(VmProtectDefines)WIN32_LEAN_AND_MEAN;NOMINMAX;NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>$(FarmingTestDefines)$(CompatibilityTestDefines)$(VmProtectDefines)WIN32_LEAN_AND_MEAN;NOMINMAX;NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp17</LanguageStandard>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
@@ -83,7 +84,7 @@
   <ItemGroup>
     <ResourceCompile Include="launcher\launcher_resources.rc" />
   </ItemGroup>
-  <ItemGroup>
+  <ItemGroup Condition="'$(BuildProjectReferences)'!='false'">
     <ProjectReference Include="trainer\pztrainer.vcxproj">
       <Project>{83596227-50B0-4B33-9CF1-47D7C7618094}</Project>
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>

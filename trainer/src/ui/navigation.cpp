@@ -114,6 +114,20 @@ void DrawIcon(ImDrawList* draw, Icon icon, const ImVec2& center, ImU32 color) {
             draw->AddLine(ImVec2(center.x + U(3.5f), center.y - U(4.5f)),
                           ImVec2(center.x - U(3.5f), center.y + U(4.5f)), color, thickness);
             break;
+        case Icon::Farming:
+            draw->AddBezierCubic(
+                ImVec2(center.x, center.y + U(6.0f)),
+                ImVec2(center.x - U(7.0f), center.y + U(2.0f)),
+                ImVec2(center.x - U(6.0f), center.y - U(5.0f)),
+                ImVec2(center.x + U(1.0f), center.y - U(6.0f)), color, thickness);
+            draw->AddBezierCubic(
+                ImVec2(center.x + U(1.0f), center.y - U(6.0f)),
+                ImVec2(center.x + U(7.0f), center.y - U(3.0f)),
+                ImVec2(center.x + U(6.0f), center.y + U(4.0f)),
+                ImVec2(center.x, center.y + U(6.0f)), color, thickness);
+            draw->AddLine(ImVec2(center.x, center.y + U(6.0f)),
+                          ImVec2(center.x + U(2.0f), center.y - U(3.0f)), color, thickness);
+            break;
         case Icon::Lua: {
             const ImU32 white = Color(ImVec4(
                 245.0f / 255.0f, 248.0f / 255.0f, 1.0f, 1.0f));
