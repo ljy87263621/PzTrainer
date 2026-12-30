@@ -2,9 +2,41 @@ package pztrainer.extensions;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.util.concurrent.FutureTask;
+import pienz.runtime.catalog_capture.hbcd406f24423c50ca584f1eba2956007b79a22cf386480fba0e04057a3848fcc.CatalogColumns;
 
 public final class PienzRuntimeContractTest {
+    private static void catalogSlices() {
+        class Capture extends FutureTask<Void> {
+            int steps;
+            Capture() { super(() -> null); }
+            @Override public void run() {
+                if (isDone()) throw new AssertionError("resumed after completion");
+                if (++steps == 35) set(null);
+            }
+        }
+        var job = new Capture();
+        PienzRuntime.advanceCatalog(job);
+        if (job.steps < 1 || job.steps > 16) throw new AssertionError("unbounded catalog slice");
+        for (int i = 0; i < 35; ++i) PienzRuntime.advanceCatalog(job);
+        if (!job.isDone() || job.steps != 35) throw new AssertionError("capture did not finish");
+        var cancelled = new Capture();
+        cancelled.cancel(false);
+        PienzRuntime.advanceCatalog(cancelled);
+        if (cancelled.steps != 0) throw new AssertionError("resumed cancelled capture");
+    }
+
     public static void main(String[] args) throws Exception {
+        catalogSlices();
+        var columns = new CatalogColumns();
+        columns.row(18, "Base.Shelf", "Shelf", "Furniture", "Objects", 5, 0, 0, 0);
+        columns.row(19, "Base.Shelf", "shelves_01_1", "pz-vanilla", "", 1, 0, 0, 0);
+        columns.row(19, "Base.Shelf", "shelves_01_1", "pz-vanilla", "", 2, 0, 0, 0);
+        columns.row(19, "Base.Shelf", "shelves_01_2", "pz-vanilla", "", 3, 0, 0, 0);
+        if (!java.util.Arrays.equals(PienzRuntime.spriteNames(columns), new String[]{"shelves_01_1", "shelves_01_2"}))
+            throw new AssertionError("use sprite names in order, excluding duplicates and mod IDs");
+        if (PienzRuntime.buildEntryCount("18\tBase.Shelf\n19\tBase.Shelf\n19\tBase.Shelf\n") != 1)
+            throw new AssertionError("count definitions without their orientation rows");
         Method execute = PienzRuntime.class.getDeclaredMethod("execute", zombie.characters.IsoPlayer.class, String.class, String.class);
         Method maintain = PienzRuntime.class.getDeclaredMethod("maintain", zombie.characters.IsoPlayer.class);
         if (!Modifier.isStatic(execute.getModifiers()) || execute.getReturnType() != String.class)

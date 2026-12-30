@@ -121,7 +121,8 @@ final class ItemEspRuntime {
         if (!options.enabled() || player == null || !mode.supported()) {
             stop();
             retryAt = 0;
-            message = !options.enabled() ? "物品 ESP 已关闭" : "等待本机主持、管理员或单机角色";
+            message = !options.enabled() ? "物品 ESP 已关闭" :
+                mode == GameSession.CLIENT ? GameSession.CLIENT_RESTRICTION : "等待本机主持、管理员或单机角色";
             return;
         }
         if (binding != null && (player != owner || GameClient.connection != connection ||

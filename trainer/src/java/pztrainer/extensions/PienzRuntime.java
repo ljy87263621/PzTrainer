@@ -1,7 +1,9 @@
 package pztrainer.extensions;
 
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.concurrent.RunnableFuture;
 import zombie.characters.IsoPlayer;
 import zombie.network.GameClient;
 import zombie.characters.IsoGameCharacter;
@@ -110,9 +112,20 @@ final class PienzRuntime {
         return null;
     }
 
+    // Already on the game thread. The SDK processes 256 objects per run, so one
+    // batch per maintenance tick takes over a minute on a stock 42.23 world.
+    static void advanceCatalog(RunnableFuture<?> job) {
+        long start = System.nanoTime();
+        for (int batch = 0; batch < 16 && !job.isDone(); batch++) {
+            job.run();
+            if (System.nanoTime() - start >= 1_500_000L) break;
+        }
+    }
+
     private static String maintainCatalog(IsoPlayer player) {
         if (catalogJob != null && catalogPlayer == player) {
             try {
+                advanceCatalog(catalogJob);
                 if (catalogJob.isDone()) {
                     CatalogColumns columns = catalogJob.get();
                     catalogJob = null;
@@ -121,9 +134,8 @@ final class PienzRuntime {
                     spriteImages = columns == null ? "" : captureSpriteImages(columns);
                     return columns == null
                         ? "PienZ 建造目录刷新已取消：游戏目录正在重载"
-                        : "PienZ 建造目录刷新完成：" + columns.count + " 条记录";
+                        : "PienZ 建造目录刷新完成：" + buildEntryCount(buildCatalog) + " 条目录项，扫描 " + columns.count + " 条记录";
                 }
-                catalogJob.resume();
                 return "PienZ 建造目录刷新进行中";
             } catch (Exception error) {
                 report("catalog", "failed", 0, error.toString());
@@ -187,31 +199,45 @@ final class PienzRuntime {
         return result.toString();
     }
 
-    private static String captureSpriteImages(CatalogColumns columns) {
+    static long buildEntryCount(String catalog) {
+        // Kind 18 is a selectable definition. Kind 19 describes one of its orientations.
+        return catalog.lines().filter(line -> line.startsWith("18\t")).count();
+    }
+
+    static String[] spriteNames(CatalogColumns columns) {
         Set<String> names = new LinkedHashSet<>();
-        for (int row = 0; row < Math.min(columns.count, 16384) && names.size() < 64; row++) {
-            if (columns.kinds[row] == 19) {
-                String sprite = catalogText(columns, row, 2);
-                if (sprite != null && !sprite.isBlank()) names.add(sprite);
-            }
+        for (int row = 0; row < Math.min(columns.count, 16384) && names.size() < 512; row++) {
+            if (columns.kinds[row] != 19) continue;
+            // SDK orientation columns: definition, sprite, source mod, reserved.
+            String sprite = catalogText(columns, row, 1);
+            if (!sprite.isBlank()) names.add(sprite);
         }
-        if (names.isEmpty()) return "";
+        return names.toArray(String[]::new);
+    }
+
+    private static String captureSpriteImages(CatalogColumns columns) {
+        String[] sprites = spriteNames(columns);
+        long stamp = CatalogEpoch.stamp();
+        StringBuilder result = new StringBuilder();
         try {
-            BuildSpriteImages task = new BuildSpriteImages(names.toArray(String[]::new), CatalogEpoch.stamp());
-            task.run();
-            double[] values = task.get();
-            if (values == null) return "";
-            String[] sprites = names.toArray(String[]::new);
-            StringBuilder result = new StringBuilder();
-            for (int index = 0; index < sprites.length; index++) {
-                int base = index * 11;
-                if (base + 10 >= values.length || values[base] <= 0.0) continue;
-                result.append(catalogField(sprites[index]));
-                for (int field = 0; field < 11; field++) result.append('\t').append(values[base + field]);
-                result.append('\n');
+            // The SDK limits each thumbnail request to 64 sprites.
+            for (int start = 0; start < sprites.length; start += 64) {
+                String[] batch = Arrays.copyOfRange(sprites, start, Math.min(start + 64, sprites.length));
+                BuildSpriteImages task = new BuildSpriteImages(batch, stamp);
+                task.run();
+                double[] values = task.get();
+                if (values == null) return "";
+                for (int index = 0; index < batch.length; index++) {
+                    int base = index * 11;
+                    if (base + 10 >= values.length || values[base] <= 0.0) continue;
+                    result.append(catalogField(batch[index]));
+                    for (int field = 0; field < 11; field++) result.append('\t').append(values[base + field]);
+                    result.append('\n');
+                }
             }
             return result.toString();
-        } catch (Exception ignored) {
+        } catch (Exception error) {
+            report("catalog", "failed", 0, "缩略图加载失败：" + error);
             return "";
         }
     }

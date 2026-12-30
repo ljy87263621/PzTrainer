@@ -84,6 +84,7 @@ public final class FarmingRuntime {
             boolean online = GameClient.client;
             boolean ready = session.supported() && GameSession.activeLocalPlayer(player);
             KahluaTable context = context(ready ? player : null, ready ? player.getCell() : null, ready, online);
+            if (session == GameSession.CLIENT) context.rawset("restriction", GameSession.CLIENT_RESTRICTION);
             context.rawset("canFarm", session.permits(zombie.characters.Capability.UseFarmingCheat));
             invoke("tick", "", context, online);
 
@@ -123,8 +124,9 @@ public final class FarmingRuntime {
         try {
             ensureProgram();
             if (LuaManager.thread == null) throw new IllegalStateException("Kahlua 主线程尚未就绪");
+            // Kahlua arithmetic requires a Double. A boxed Long breaks preview expiry and batch timers.
             Object[] arguments = {operation, state, payload, context, safeMode,
-                                  requestedMenu, System.nanoTime() / 1_000_000L};
+                                  requestedMenu, System.nanoTime() / 1_000_000.0};
             Object[] result = LuaManager.thread.pcall(program, arguments);
             if (result == null || result.length < 2 || !Boolean.TRUE.equals(result[0]))
                 throw new IllegalStateException(result != null && result.length > 1
@@ -132,8 +134,9 @@ public final class FarmingRuntime {
             if (!(result[1] instanceof KahluaTable nextState))
                 throw new IllegalStateException("农业 Lua 模块返回了无效状态");
             state = nextState;
-            String message = string(state.rawget("message"));
-            String detail = string(state.rawget("snapshot"));
+            String message = clean(state.rawget("message"));
+            // farming.lua escapes individual values. The native parser needs the row and field separators.
+            String detail = state.rawget("snapshot") instanceof String rows ? rows : "";
             revision++;
             detail += "\nrevision\t" + revision;
             published = (message.isEmpty() ? (online ? "等待农业系统" : "农业系统已就绪") : message)
@@ -163,12 +166,8 @@ public final class FarmingRuntime {
         return separator < 0 ? "" : published.substring(separator + 1);
     }
 
-    private static String string(Object value) {
-        return value == null ? "" : clean(value);
-    }
-
     private static String clean(Object value) {
         return String.valueOf(value == null ? "" : value)
-            .replace('\t', ' ').replace('\r', ' ').replace('\n', ' ');
+            .replace('\t', ' ').replace('\r', ' ').replace('\n', ' ').replace('\u001d', ' ');
     }
 }

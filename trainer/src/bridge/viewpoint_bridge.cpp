@@ -213,8 +213,8 @@ void SetViewpointCompatibilityMode(bool enabled) {
     g_status.compatibility_mode = true;
 }
 
-bool ProjectViewpointWorldPoint(const WorldPoint& point, ScreenPoint& screen) {
-    return ProjectViewpointPoint(g_camera, point, screen);
+bool ProjectViewpointWorldPoint(const WorldPoint& point, ScreenPoint& screen, float* camera_distance) {
+    return ProjectViewpointPoint(g_camera, point, screen, camera_distance);
 }
 
 FrameSnapshot MakeViewpointFrame(const FrameSnapshot& frame) {

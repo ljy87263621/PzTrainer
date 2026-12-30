@@ -509,10 +509,12 @@ jint JNICALL Dispatch(JNIEnv* env, jclass, jlong function_id,
         const bool active = IsViewpointActive() && status.detected &&
             status.ready && status.mod_enabled;
         ScreenPoint screen{};
+        float camera_distance = 0.0f;
         const bool visible = function_id == kWorldToScreenFunction && active && status.camera_valid &&
             ProjectViewpointWorldPoint(
                 {number_argument(0), number_argument(1), number_argument(2)},
-                screen);
+                screen, &camera_distance);
+        if (visible) TableSetNumber(env, result, "distance", camera_distance);
         TableSetBoolean(env, result, "active", active);
         TableSetBoolean(env, result, "detected", status.detected);
         TableSetBoolean(env, result, "mod_enabled", status.mod_enabled);

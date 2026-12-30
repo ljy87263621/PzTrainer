@@ -101,8 +101,10 @@ public final class ExtensionRuntime {
             ItemEspRuntime.update(ready ? player : null, mode);
             int effectiveFlags = permissions.filter(flags);
             VehiclePhysics.request((effectiveFlags & 1024) != 0, blocked);
-            session = "会话：" + mode.label + (ready ? "，角色已就绪" : "，等待角色");
-            if (ready && status.equals("等待角色或角色创建界面")) status = "功能已就绪";
+            session = "会话：" + mode.label + (!mode.supported() ? "" : ready ? "，角色已就绪" : "，等待角色");
+            if (mode == GameSession.CLIENT) status = GameSession.CLIENT_RESTRICTION;
+            else if (GameSession.CLIENT_RESTRICTION.equals(status) || "等待角色或角色创建界面".equals(status))
+                status = ready ? "功能已就绪" : "等待角色或角色创建界面";
             if (mode.supported()) CreationSkills.maintain(ready);
             else CreationSkills.clear();
             if (CreationSession.observe()) catalogue=CreationSession.active() ? CharacterCreation.execute("refresh","") : "";

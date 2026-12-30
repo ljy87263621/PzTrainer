@@ -30,7 +30,9 @@ void TestProjection() {
                               0, 1, 0, 0, 0, 0, -1.002f, -1,
                               0, 0, -0.2002f, 0};
     ScreenPoint screen;
-    assert(ProjectViewpointPoint(camera, {100, 205, 2}, screen));
+    float distance = 0.0f;
+    assert(ProjectViewpointPoint(camera, {100, 205, 2}, screen, &distance));
+    assert(Near(distance, 5.0f));
     assert(Near(screen.x, 960) && Near(screen.y, 540));
     assert(ProjectViewpointPoint(camera, {99, 205, 2}, screen));
     assert(Near(screen.x, 1068));
@@ -45,6 +47,8 @@ void TestProjection() {
     assert(ViewpointTargetAngles(camera, {100, 205, 2}, yaw, pitch));
     assert(Near(yaw, 1.5707963f) && Near(pitch, 0));
     camera.eye[1] = 1.0f;
+    assert(ProjectViewpointPoint(camera, {101, 205, 3}, screen, &distance));
+    assert(Near(distance, std::hypot(1.0f, 5.0f, kViewpointHeightScale - 1.0f)));
     assert(ViewpointTargetAngles(camera, {101, 205, 3}, yaw, pitch));
     assert(Near(yaw, std::atan2(5.0f, 1.0f)));
     assert(Near(pitch, std::atan2(kViewpointHeightScale - 1.0f, std::sqrt(26.0f))));

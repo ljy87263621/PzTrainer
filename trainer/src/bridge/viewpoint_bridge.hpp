@@ -12,7 +12,8 @@ bool IsViewpointLoaded();
 bool IsViewpointActive();
 const ViewpointStatus& GetViewpointStatus();
 void SetViewpointCompatibilityMode(bool enabled);
-bool ProjectViewpointWorldPoint(const WorldPoint& point, ScreenPoint& screen);
+bool ProjectViewpointWorldPoint(const WorldPoint& point, ScreenPoint& screen,
+                                float* camera_distance = nullptr);
 FrameSnapshot MakeViewpointFrame(const FrameSnapshot& frame);
 bool AimViewpointAt(JNIEnv* env, const WorldPoint& point, float response,
                     float* angle_error_degrees = nullptr);

@@ -26,19 +26,17 @@ final class ExtensionAccess {
     record State(GameSession session, boolean playerReady, boolean inventoryPermission,
                  boolean vehiclePermission, boolean driver, boolean localPhysics, boolean debug) {
         String reason(String key) {
-            if ("item_esp".equals(key)) {
-                if (!session.supported()) return "需要单机、本机主持或服务器管理员身份";
-                return playerReady ? "" : "等待可操作的存活角色";
-            }
-            if (!known(key)) return "未知功能";
+            // Item ESP is a setting and must never enter the command queue.
+            if (!"item_esp".equals(key) && !known(key)) return "未知功能";
             if (session == GameSession.UNAVAILABLE) return "等待游戏会话连接";
-            if (session == GameSession.CLIENT) return "需要本机主持或服务器管理员身份";
+            if (session == GameSession.CLIENT) return GameSession.CLIENT_RESTRICTION;
             if (key.startsWith("creator_")) {
                 if (key.equals("creator_world") && session != GameSession.SOLO)
                     return "联机世界名称与种子由服务器决定";
                 return "";
             }
             if (!playerReady) return "等待可操作的存活角色";
+            if ("item_esp".equals(key)) return "";
             if (session != GameSession.SOLO) {
                 switch (key) {
                     case "pienz_vehicle_select", "pienz_catalog_refresh", "pienz_build_preview",

@@ -1,6 +1,8 @@
 package pztrainer.extensions;
 
 import java.util.HashSet;
+import zombie.characters.Capability;
+import zombie.characters.Role;
 
 public final class ExtensionAccessTest {
     private static int count;
@@ -13,7 +15,35 @@ public final class ExtensionAccessTest {
         return new ExtensionAccess.State(mode, true, inventory, vehicles, true, true, true);
     }
 
+    private static void checkDedicatedRole() {
+        Role registered = new Role("server-admin");
+        check(!GameSession.dedicatedAdmin(null, null), "missing roles");
+        check(!GameSession.dedicatedAdmin(null, registered), "missing connection role");
+        check(GameSession.dedicatedAdmin(registered, registered), "registered admin");
+        Capability[] required = {Capability.RolesWrite, Capability.ChangeAccessLevel,
+            Capability.ChangeAndReloadServerOptions};
+        // A newly connected 42.23 client may have only the role received on its connection.
+        Role role = new Role("admin");
+        check(!GameSession.dedicatedAdmin(role, null), "a role name alone grants nothing");
+        role.addCapability(Capability.UseTimedActionInstantCheat);
+        role.addCapability(Capability.EditItem);
+        check(role.hasAdminPower() && !GameSession.dedicatedAdmin(role, null), "individual tools are not admin");
+        for (int bits = 0; bits < 8; ++bits) {
+            for (int i = 0; i < required.length; ++i) {
+                if ((bits & (1 << i)) != 0) role.addCapability(required[i]);
+                else role.removeCapability(required[i]);
+            }
+            check(GameSession.dedicatedAdmin(role, null) == (bits == 7), "connection authorities " + bits);
+            check(!GameSession.dedicatedAdmin(role, registered), "different registered admin " + bits);
+        }
+        role.setName("server-defined");
+        check(GameSession.dedicatedAdmin(role, null), "no dependency on display name");
+        role.removeCapability(Capability.RolesWrite);
+        check(!GameSession.dedicatedAdmin(role, null), "withdrawn grants must take effect");
+    }
+
     public static void main(String[] args) {
+        checkDedicatedRole();
         // A pending or stale connection must never turn into a single-player session.
         for (int bits = 0; bits < 64; ++bits) {
             boolean server = (bits & 1) != 0, client = (bits & 2) != 0, connection = (bits & 4) != 0;
@@ -38,6 +68,11 @@ public final class ExtensionAccessTest {
         var solo = state(GameSession.SOLO, false, false);
         var walking = new ExtensionAccess.State(GameSession.SOLO, true, true, true, false, false, false);
         var guest = state(GameSession.CLIENT, true, true);
+        ItemEspRuntime.configure(71, 10, 80, 1, 1, 1, 1, "");
+        ItemEspRuntime.update(null, GameSession.CLIENT);
+        check(ItemEspRuntime.status().equals(guest.reason("item_esp")), "client restriction, not a loading hint");
+        ItemEspRuntime.configure(0, 10, 80, 1, 1, 1, 1, "");
+        ItemEspRuntime.update(null, GameSession.CLIENT);
         var disconnected = state(GameSession.UNAVAILABLE, true, true);
         var menu = new ExtensionAccess.State(GameSession.SOLO, false, true, true, true, true, true);
         check(solo.filter(-1) == 2047, "solo flags mask unknown bits");

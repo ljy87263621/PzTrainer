@@ -2,7 +2,7 @@ local operation, s, payload, c, safe, requestedMenu, now = ...
 s = s or {serial=0,submitted=0,observed=0,skipped=0,uncertain=0,message='农业面板已就绪'}
 c = c or {ready=false}
 local actions={'plow','seed','water','destroy','harvest','mature','ripe','stage','menu'}
-local function clean(v) return tostring(v or ''):gsub('[\t\r\n]',' ') end
+local function clean(v) return tostring(v or ''):gsub('[\t\r\n\029]',' ') end
 local function split(v)
     local out={};for part in (v..'\t'):gmatch('(.-)\t') do out[#out+1]=part end;return out
 end
@@ -30,6 +30,7 @@ local function system()
 end
 local function reason(action)
     if action=='preview' or action=='cancel' then return '' end
+    if c.restriction then return c.restriction end
     if not anchor() then return '等待已连接的存活角色和已加载地图' end
     if c.online and c.canFarm~=true then return '需要主持或管理员身份及农业管理权限' end
     if c.online and growthAction(action) then return '仅限单机，联机客户端没有原版作物生长接口' end
@@ -71,7 +72,7 @@ if s.session and not same(s.session) then
     stop('会话已改变，农业任务和预览已取消')
 end
 s.session=identity()
-if not c.ready then restoreMenu();stop('等待可操作的存活角色') end
+if not c.ready then restoreMenu();stop(c.restriction or '等待可操作的存活角色') end
 local menuAllowed=c.ready and requestedMenu and reason('menu')==''
 if s.menuTable and (not menuAllowed or s.menuTable~=ISFarmingMenu) then restoreMenu() end
 if menuAllowed then

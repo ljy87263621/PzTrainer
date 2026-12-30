@@ -2,10 +2,42 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.lang.reflect.Modifier;
+import se.krka.kahlua.j2se.J2SEPlatform;
+import se.krka.kahlua.luaj.compiler.LuaCompiler;
+import se.krka.kahlua.vm.KahluaTable;
+import se.krka.kahlua.vm.KahluaThread;
+import zombie.Lua.LuaManager;
 
 public final class FarmingApiTest {
     private static int checks;
     private static void check(boolean value, String message) { checks++; if (!value) throw new AssertionError(message); }
+    // In this standalone JVM exercise the shipped Java -> Kahlua -> native menu text path.
+    // The Lua-only tests do not see boxed Java numbers or cleanup of table delimiters.
+    private static void testPreviewSnapshot(Class<?> runtime) throws Exception {
+        LuaManager.platform = J2SEPlatform.getInstance();
+        LuaManager.env = LuaManager.platform.newEnvironment();
+        LuaManager.thread = new KahluaThread(LuaManager.platform, LuaManager.env);
+        LuaManager.thread.debugOwnerThread = Thread.currentThread();
+        var setup = LuaCompiler.loadstring("""
+            ISFarmingMenu={canDigHereSquare=function() return true end}
+            SFarmingSystem={instance={plow=function() error("unexpected write") end}}
+            local function zero() return 0 end
+            return {ready=true,online=false,player={getX=zero,getY=zero,getZ=zero},
+                cell={getGridSquare=function() return nil end}}
+            """, "preview-only fixture", LuaManager.env);
+        Object[] result = LuaManager.thread.pcall(setup, new Object[0]);
+        check(Boolean.TRUE.equals(result[0]), "Kahlua fixture");
+        var invoke = runtime.getDeclaredMethod("invoke", String.class, String.class, KahluaTable.class, boolean.class);
+        invoke.setAccessible(true);
+        invoke.invoke(null, "preview", "plow\t0\t\t\t1", result[1], false);
+        invoke.invoke(null, "tick", "", result[1], false);
+        var output = (String) runtime.getMethod("snapshot").invoke(null);
+        check(output.contains("\u001dready\t1\nonline\t0\n"), "preserve farming rows: " + output);
+        check(output.contains("\npreview\t1\tplow\t0\t\t\t1\t0\n"), "preview and timer: " + output);
+        check(output.contains("\naccess\tplow\t\n") && output.contains("\nrevision\t2\nack\t0"),
+              "action reasons and revision tokens");
+    }
+
     public static void main(String[] args) throws Exception {
         Class<?> runtime;
         try { runtime = Class.forName("pztrainer.extensions.FarmingRuntime", false, FarmingApiTest.class.getClassLoader()); }
@@ -65,6 +97,7 @@ public final class FarmingApiTest {
               editor.contains("system():growPlant(p,nil,true)"),"growth uses the local system only");
         Class<?> main=Class.forName("zombie.MainThread",false,FarmingApiTest.class.getClassLoader());
         check(main.getMethod("queueInvokeOnMainThread",Runnable.class)!=null,"game supports main-thread runner");
+        testPreviewSnapshot(runtime);
         System.out.println("Farming installed-game / bridge API: "+checks+" checks passed");
     }
 }

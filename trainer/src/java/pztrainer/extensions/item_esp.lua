@@ -40,7 +40,7 @@ local function itemName(item, fullType)
     return fullType
 end
 
-local function addItemEntry(entries, item, x, y, z, source, blacklist, maximum)
+local function addItemEntry(entries, item, x, y, z, source, blacklist, maximum, stack)
     if item == nil or #entries >= maximum then return end
     local fullType = item:getFullType()
     if fullType == nil or blacklist[fullType] then return end
@@ -52,6 +52,7 @@ local function addItemEntry(entries, item, x, y, z, source, blacklist, maximum)
         fullType = fullType,
         name = itemName(item, fullType),
         source = source,
+        stack = stack,
         texture = item:getTex()
     })
 end
@@ -83,12 +84,15 @@ local function scanSquare(
                 if containerName == nil or containerName == "" then
                     containerName = "Container"
                 end
+                -- A scan-local key prevents different containers from sharing a
+                -- stack when their screen projections happen to be close together.
+                local stack = {}
                 local items = container:getItems()
                 for itemIndex = 0, items:size() - 1 do
                     addItemEntry(
                         entries, items:get(itemIndex),
                         square:getX() + 0.5, square:getY() + 0.5,
-                        square:getZ(), containerName, blacklist, maximum)
+                        square:getZ(), containerName, blacklist, maximum, stack)
                     if #entries >= maximum then return end
                 end
             end
@@ -183,7 +187,7 @@ local function toScreen(entry, use3D, zoom)
         if PZSA == nil or PZSA.world == nil or PZSA.world.to_screen == nil then return nil end
         local projected = PZSA.world.to_screen(entry.x, entry.y, entry.z)
         if projected == nil or not projected.ready then return nil end
-        return projected.x, projected.y, projected.visible
+        return projected.x, projected.y, projected.visible, projected.distance
     end
     if zoom == nil or zoom ~= zoom or zoom <= 0.01 or zoom == math.huge then return nil end
     local screenX = IsoUtils.XToScreen(entry.x, entry.y, entry.z, 0)
@@ -194,46 +198,55 @@ local function toScreen(entry, use3D, zoom)
         (screenY - getCameraOffY()) / zoom, true
 end
 
-local function drawEntry(entry, x, y, stackIndex, showNames, showIcons, color)
-    local iconSize = showIcons and 18 or 0
-    local gap = showIcons and showNames and 5 or 0
-    local label = ""
-    if showNames then
-        label = entry.name
-        if entry.source ~= nil then
-            label = "[" .. entry.source .. "] " .. label
-        end
+local function scale3D(distance, entry, player)
+    if type(distance) ~= "number" or distance ~= distance or distance < 0 or distance == math.huge then
+        -- Older bridges report only the projection. Items are scanned on the player's floor.
+        local dx, dy = entry.x - player:getX(), entry.y - player:getY()
+        distance = math.sqrt(dx * dx + dy * dy)
     end
+    -- Continuous sizing from 125% up close through 100% at six tiles, down to 75%.
+    return 0.75 + 0.5 / (1 + distance * distance / 36)
+end
 
-    local textWidth = 0
-    if label ~= "" then
-        textWidth = getTextManager():MeasureStringX(UIFont.Small, label)
+local function drawEntry(entry, x, y, scale, stacks, fontHeight, showNames, showIcons, color)
+    local iconSize = showIcons and 18 * scale or 0
+    local gap = showIcons and showNames and 5 * scale or 0
+    if showNames and not entry.label then
+        entry.label = entry.source and ("[" .. entry.source .. "] " .. entry.name) or entry.name
+        entry.textWidth = getTextManager():MeasureStringX(UIFont.Small, entry.label)
     end
-    local width = math.max(6, iconSize + gap + textWidth + 8)
-    local height = math.max(showNames and 19 or 8, iconSize + 4)
-    local drawX = x - width * 0.5
-    local drawY = y - 22 - stackIndex * (height + 2)
+    local label = showNames and entry.label or ""
+    local width = iconSize + gap + ((showNames and entry.textWidth or 0) + 8) * scale
+    local height = math.max(22, (showNames and fontHeight or 0) + 4) * scale
+    local offset = entry.stack and stacks[entry.stack] or 0
+    local drawX, drawY = x - width * 0.5, y - offset - height
+    if y - offset <= 0 then return false end
+    if entry.stack then stacks[entry.stack] = offset + height + 2 * scale end
 
     canvas:drawRect(drawX, drawY, width, height, 0.68, 0.025, 0.03, 0.045)
     canvas:drawRectBorder(
         drawX, drawY, width, height,
         color.a, color.r, color.g, color.b)
 
-    local contentX = drawX + 4
+    local contentX = drawX + 4 * scale
     if showIcons and entry.texture ~= nil then
         canvas:drawTextureScaledAspect(
-            entry.texture, contentX, drawY + 2, iconSize, iconSize,
+            entry.texture, contentX, drawY + (height - iconSize) * 0.5, iconSize, iconSize,
             color.a, 1.0, 1.0, 1.0)
         contentX = contentX + iconSize + gap
     end
     if label ~= "" then
-        canvas:drawText(
-            label, contentX + 1, drawY + 3,
-            0.0, 0.0, 0.0, math.min(1.0, color.a + 0.05), UIFont.Small)
-        canvas:drawText(
-            label, contentX, drawY + 2,
-            color.r, color.g, color.b, color.a, UIFont.Small)
+        local textY = drawY + (height - fontHeight * scale) * 0.5
+        local shadow = math.min(1.0, color.a + 0.05)
+        if scale == 1 then
+            canvas:drawText(label, contentX + 1, textY + 1, 0, 0, 0, shadow, UIFont.Small)
+            canvas:drawText(label, contentX, textY, color.r, color.g, color.b, color.a, UIFont.Small)
+        else
+            canvas:drawTextZoomed(label, contentX + 1, textY + 1, scale, 0, 0, 0, shadow, UIFont.Small)
+            canvas:drawTextZoomed(label, contentX, textY, scale, color.r, color.g, color.b, color.a, UIFont.Small)
+        end
     end
+    return true
 end
 
 local function onPostUIDraw()
@@ -251,16 +264,16 @@ local function onPostUIDraw()
     local playerIndex = player.getIndex and player:getIndex() or
         (player.getPlayerNum and player:getPlayerNum() or 0)
     local zoom = use3D and 1 or core:getZoom(playerIndex)
-    local screenStacks = {}
+    local fontHeight = showNames and getTextManager():getFontHeight(UIFont.Small) or 0
+    local stacks = {}
     local squareVisibility = {}
     local cell = (visibleNames or visibleIcons) and getCell() or nil
 
     for index = 1, #cachedEntries do
         local entry = cachedEntries[index]
-        local x, y, visible = toScreen(entry, use3D, zoom)
+        local x, y, visible, distance = toScreen(entry, use3D, zoom)
         if visible and x ~= nil and y ~= nil and
-           x >= -100 and x <= screenWidth + 100 and
-           y >= -100 and y <= screenHeight + 100 then
+           x >= 0 and x < screenWidth and y >= 0 and y < screenHeight then
             local gameVisible = true
             if visibleNames or visibleIcons then
                 local squareKey = math.floor(entry.x) .. ":" .. math.floor(entry.y) .. ":" .. math.floor(entry.z)
@@ -275,11 +288,10 @@ local function onPostUIDraw()
             local entryNames = showNames and (not visibleNames or gameVisible)
             local entryIcons = showIcons and entry.texture ~= nil and (not visibleIcons or gameVisible)
             if entryNames or entryIcons then
-                local key = tostring(math.floor(x / 8)) .. ":" .. tostring(math.floor(y / 8))
-                local stackIndex = screenStacks[key] or 0
-                screenStacks[key] = stackIndex + 1
-                drawEntry(entry, x, y, stackIndex, entryNames, entryIcons, color)
-                state.drawn = state.drawn + 1
+                local scale = use3D and scale3D(distance, entry, player) or 1
+                if drawEntry(entry, x, y, scale, stacks, fontHeight, entryNames, entryIcons, color) then
+                    state.drawn = state.drawn + 1
+                end
             end
         end
     end

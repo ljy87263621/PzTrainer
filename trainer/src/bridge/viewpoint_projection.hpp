@@ -20,7 +20,8 @@ struct ViewpointCamera {
 };
 
 inline bool ProjectViewpointPoint(const ViewpointCamera& camera,
-                                  const WorldPoint& point, ScreenPoint& screen) {
+                                  const WorldPoint& point, ScreenPoint& screen,
+                                  float* camera_distance = nullptr) {
     screen = {-10000.0f, -10000.0f};
     if (!camera.valid || camera.width <= 0.0f || camera.height <= 0.0f) return false;
     const float x = static_cast<float>(-static_cast<double>(point.x) - camera.origin[0]);
@@ -46,7 +47,12 @@ inline bool ProjectViewpointPoint(const ViewpointCamera& camera,
     }
     screen = {(clip_x / clip_w + 1.0f) * camera.width * 0.5f,
               (1.0f - clip_y / clip_w) * camera.height * 0.5f};
-    return std::isfinite(screen.x) && std::isfinite(screen.y);
+    if (!std::isfinite(screen.x) || !std::isfinite(screen.y)) return false;
+    if (camera_distance) {
+        // The eye is expressed relative to the same render origin as the projected point.
+        *camera_distance = std::hypot(x - camera.eye[0], y - camera.eye[1], z - camera.eye[2]);
+    }
+    return true;
 }
 
 inline bool ViewpointTargetAngles(const ViewpointCamera& camera,

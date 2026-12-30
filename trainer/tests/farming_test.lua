@@ -298,4 +298,14 @@ do
     f.ctx.canFarm=false;f:tick()
     check(not f.state.batch and f.state.uncertain==1 and #f.sent==1,'permission lost mid-batch stops remaining targets')
 end
+do
+    local f=fixture(true,false)
+    f.ctx.ready=false
+    f.ctx.restriction='需要本机主持或服务器管理员身份'
+    f:tick()
+    check(f.state.message==f.ctx.restriction and f.state.snapshot:find('access\tplow\t'..f.ctx.restriction),
+        'ordinary clients see the missing authorization even when their player is withheld')
+    check(not f.state.menuApplied and #f.sent==0,'no ordinary client actions')
+end
+
 return 'Farming behavior: '..checks..' checks passed'
