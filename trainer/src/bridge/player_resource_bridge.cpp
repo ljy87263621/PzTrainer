@@ -5,29 +5,33 @@
 #include <algorithm>
 #include <string>
 
-#include "bridge/endurance_compensation_bridge.hpp"
 #include "bridge/jni_game_bridge.hpp"
+#include "bridge/local_player_access.hpp"
 
 namespace pztrainer::bridge {
 namespace {
 
-struct Bindings {
-    bool ready = false;
+struct SessionBindings {
     jclass game_client = nullptr;
     jclass game_server = nullptr;
+    jclass iso_player = nullptr;
+    jfieldID client_flag = nullptr;
+    jfieldID server_flag = nullptr;
+    jfieldID connection = nullptr;
+    jmethodID get_player = nullptr;
+    jmethodID is_local = nullptr;
+};
+
+SessionBindings g_session;
+
+struct Bindings {
+    bool ready = false;
     jclass iso_player = nullptr;
     jclass stats = nullptr;
     jclass character_stat = nullptr;
     jclass moodles = nullptr;
     jclass inventory_item = nullptr;
-    jclass packet_type = nullptr;
-    jclass network_packet = nullptr;
-    jclass object = nullptr;
-    jfieldID client_flag = nullptr;
-    jfieldID server_flag = nullptr;
     jfieldID endurance_stat = nullptr;
-    jfieldID sync_item_fields = nullptr;
-    jmethodID get_player = nullptr;
     jmethodID get_stats = nullptr;
     jmethodID stats_get = nullptr;
     jmethodID stats_set = nullptr;
@@ -40,7 +44,6 @@ struct Bindings {
     jmethodID get_condition = nullptr;
     jmethodID get_condition_max = nullptr;
     jmethodID set_condition_no_sound = nullptr;
-    jmethodID send_packet = nullptr;
 };
 
 Bindings g_bindings;
@@ -86,34 +89,18 @@ jclass LoadGlobalClass(JNIEnv* env, const char* binary_name) {
 
 bool Initialize(JNIEnv* env) {
     if (g_bindings.ready) return true;
-    g_bindings.game_client = LoadGlobalClass(env, "zombie/network/GameClient");
-    g_bindings.game_server = LoadGlobalClass(env, "zombie/network/GameServer");
-    g_bindings.iso_player = LoadGlobalClass(env, "zombie/characters/IsoPlayer");
+    g_bindings.iso_player = g_session.iso_player;
     g_bindings.stats = LoadGlobalClass(env, "zombie/characters/Stats");
     g_bindings.character_stat = LoadGlobalClass(env, "zombie/characters/CharacterStat");
     g_bindings.moodles = LoadGlobalClass(env, "zombie/characters/Moodles/Moodles");
     g_bindings.inventory_item = LoadGlobalClass(env, "zombie/inventory/InventoryItem");
-    g_bindings.packet_type = LoadGlobalClass(env, "zombie/network/PacketTypes$PacketType");
-    g_bindings.network_packet = LoadGlobalClass(env, "zombie/network/packets/INetworkPacket");
-    g_bindings.object = LoadGlobalClass(env, "java/lang/Object");
-    if (g_bindings.game_client == nullptr || g_bindings.game_server == nullptr ||
-        g_bindings.iso_player == nullptr || g_bindings.stats == nullptr ||
-        g_bindings.character_stat == nullptr || g_bindings.moodles == nullptr ||
-        g_bindings.inventory_item == nullptr ||
-        g_bindings.packet_type == nullptr || g_bindings.network_packet == nullptr ||
-        g_bindings.object == nullptr) {
+    if (g_bindings.stats == nullptr || g_bindings.character_stat == nullptr ||
+        g_bindings.moodles == nullptr || g_bindings.inventory_item == nullptr) {
         return false;
     }
 
-    g_bindings.client_flag = env->GetStaticFieldID(g_bindings.game_client, "client", "Z");
-    g_bindings.server_flag = env->GetStaticFieldID(g_bindings.game_server, "server", "Z");
     g_bindings.endurance_stat = env->GetStaticFieldID(
         g_bindings.character_stat, "ENDURANCE", "Lzombie/characters/CharacterStat;");
-    g_bindings.sync_item_fields = env->GetStaticFieldID(
-        g_bindings.packet_type, "SyncItemFields",
-        "Lzombie/network/PacketTypes$PacketType;");
-    g_bindings.get_player = env->GetStaticMethodID(
-        g_bindings.iso_player, "getInstance", "()Lzombie/characters/IsoPlayer;");
     g_bindings.get_stats = env->GetMethodID(
         g_bindings.iso_player, "getStats", "()Lzombie/characters/Stats;");
     g_bindings.stats_get = env->GetMethodID(
@@ -139,13 +126,9 @@ bool Initialize(JNIEnv* env) {
         g_bindings.inventory_item, "getConditionMax", "()I");
     g_bindings.set_condition_no_sound = env->GetMethodID(
         g_bindings.inventory_item, "setConditionNoSound", "(I)V");
-    g_bindings.send_packet = env->GetStaticMethodID(
-        g_bindings.network_packet, "send",
-        "(Lzombie/network/PacketTypes$PacketType;[Ljava/lang/Object;)V");
 
-    g_bindings.ready = !ClearException(env) && g_bindings.client_flag != nullptr &&
-        g_bindings.server_flag != nullptr && g_bindings.endurance_stat != nullptr &&
-        g_bindings.sync_item_fields != nullptr && g_bindings.get_player != nullptr &&
+    g_bindings.ready = !ClearException(env) &&
+        g_bindings.endurance_stat != nullptr &&
         g_bindings.get_stats != nullptr && g_bindings.stats_get != nullptr &&
         g_bindings.stats_set != nullptr &&
         g_bindings.stats_set_last_endurance != nullptr &&
@@ -156,44 +139,76 @@ bool Initialize(JNIEnv* env) {
         g_bindings.get_secondary_item != nullptr &&
         g_bindings.get_condition != nullptr &&
         g_bindings.get_condition_max != nullptr &&
-        g_bindings.set_condition_no_sound != nullptr &&
-        g_bindings.send_packet != nullptr;
+        g_bindings.set_condition_no_sound != nullptr;
     return g_bindings.ready;
 }
 
+constexpr PlayerResourceSessionMode ClassifySession(
+        bool server, bool client, bool connection_present) {
+    using Mode = PlayerResourceSessionMode;
+    if (server) return Mode::DedicatedServer;
+    if (client) return Mode::MultiplayerClient;
+    // GameSession.classify treats a lingering connection as a transition.
+    return connection_present ? Mode::Unknown : Mode::Local;
+}
+
 PlayerResourceSessionMode ReadSessionMode(JNIEnv* env) {
-    const bool client = env->GetStaticBooleanField(
-        g_bindings.game_client, g_bindings.client_flag) == JNI_TRUE;
-    const bool server = env->GetStaticBooleanField(
-        g_bindings.game_server, g_bindings.server_flag) == JNI_TRUE;
-    if (ClearException(env)) return PlayerResourceSessionMode::Unknown;
-    if (client) return PlayerResourceSessionMode::MultiplayerClient;
-    if (server) return PlayerResourceSessionMode::DedicatedServer;
-    return PlayerResourceSessionMode::Local;
-}
-
-bool SendItemFields(JNIEnv* env, jobject player, jobject item) {
-    jobject packet_type = env->GetStaticObjectField(
-        g_bindings.packet_type, g_bindings.sync_item_fields);
-    jobjectArray arguments = env->NewObjectArray(2, g_bindings.object, nullptr);
-    if (packet_type == nullptr || arguments == nullptr || ClearException(env)) {
-        if (arguments != nullptr) env->DeleteLocalRef(arguments);
-        if (packet_type != nullptr) env->DeleteLocalRef(packet_type);
-        return false;
+    using Mode = PlayerResourceSessionMode;
+    if (!env || ClearException(env)) return Mode::Unknown;
+    // Cache class and member IDs only. Session flags can change between frames.
+    if (!g_session.game_client) {
+        g_session.game_client = LoadGlobalClass(env, "zombie/network/GameClient");
+        if (ClearException(env) || !g_session.game_client) return Mode::Unknown;
     }
-    env->SetObjectArrayElement(arguments, 0, player);
-    env->SetObjectArrayElement(arguments, 1, item);
-    env->CallStaticVoidMethod(
-        g_bindings.network_packet, g_bindings.send_packet,
-        packet_type, arguments);
-    const bool succeeded = !ClearException(env);
-    env->DeleteLocalRef(arguments);
-    env->DeleteLocalRef(packet_type);
-    return succeeded;
+    if (!g_session.game_server) {
+        g_session.game_server = LoadGlobalClass(env, "zombie/network/GameServer");
+        if (ClearException(env) || !g_session.game_server) return Mode::Unknown;
+    }
+    if (!g_session.client_flag) {
+        g_session.client_flag = env->GetStaticFieldID(g_session.game_client, "client", "Z");
+        if (ClearException(env) || !g_session.client_flag) return Mode::Unknown;
+    }
+    if (!g_session.server_flag) {
+        g_session.server_flag = env->GetStaticFieldID(g_session.game_server, "server", "Z");
+        if (ClearException(env) || !g_session.server_flag) return Mode::Unknown;
+    }
+    if (!g_session.connection) {
+        g_session.connection = env->GetStaticFieldID(
+            g_session.game_client, "connection", "Lzombie/core/raknet/UdpConnection;");
+        if (ClearException(env) || !g_session.connection) return Mode::Unknown;
+    }
+    const jboolean client = env->GetStaticBooleanField(
+        g_session.game_client, g_session.client_flag);
+    if (ClearException(env)) return Mode::Unknown;
+    const jboolean server = env->GetStaticBooleanField(
+        g_session.game_server, g_session.server_flag);
+    if (ClearException(env)) return Mode::Unknown;
+    jobject connection = env->GetStaticObjectField(g_session.game_client, g_session.connection);
+    const bool failed = ClearException(env);
+    const bool connection_present = connection != nullptr;
+    if (connection) env->DeleteLocalRef(connection);
+    if (failed) return Mode::Unknown;
+    return ClassifySession(server != JNI_FALSE, client != JNI_FALSE, connection_present);
 }
 
-bool RestoreItem(JNIEnv* env, jobject player, jobject item,
-                 PlayerResourceSessionMode session_mode,
+bool BindPlayer(JNIEnv* env) {
+    if (!g_session.iso_player) {
+        g_session.iso_player = LoadGlobalClass(env, "zombie/characters/IsoPlayer");
+        if (ClearException(env) || !g_session.iso_player) return false;
+    }
+    if (!g_session.get_player) {
+        g_session.get_player = env->GetStaticMethodID(
+            g_session.iso_player, "getInstance", "()Lzombie/characters/IsoPlayer;");
+        if (ClearException(env) || !g_session.get_player) return false;
+    }
+    if (!g_session.is_local) {
+        g_session.is_local = env->GetMethodID(g_session.iso_player, "isLocalPlayer", "()Z");
+        if (ClearException(env) || !g_session.is_local) return false;
+    }
+    return true;
+}
+
+bool RestoreItem(JNIEnv* env, jobject item,
                  int& condition, int& condition_max) {
     condition = 0;
     condition_max = 0;
@@ -208,46 +223,72 @@ bool RestoreItem(JNIEnv* env, jobject player, jobject item,
     if (ClearException(env)) return false;
     condition = condition_max;
     ++g_status.durability_restore_count;
-    if (session_mode == PlayerResourceSessionMode::MultiplayerClient &&
-        SendItemFields(env, player, item)) {
-        ++g_status.server_sync_count;
-    }
     return true;
 }
 
 }  // namespace
 
+jobject AcquireSinglePlayerForWrite(JNIEnv* env, std::string& message,
+                                    PlayerResourceSessionMode* mode) {
+    const auto session = ReadSessionMode(env);
+    if (mode) *mode = session;
+    if (session != PlayerResourceSessionMode::Local) {
+        message = session == PlayerResourceSessionMode::Unknown
+            ? "无法确认单机会话，已禁用写入"
+            : "联机会话中不可用，请使用游戏原生权限菜单";
+        return nullptr;
+    }
+    if (!BindPlayer(env)) {
+        message = "无法确认本地玩家身份";
+        return nullptr;
+    }
+    jobject player = env->CallStaticObjectMethod(g_session.iso_player, g_session.get_player);
+    if (ClearException(env) || !player) {
+        if (player) env->DeleteLocalRef(player);
+        message = "等待进入存档并创建玩家";
+        return nullptr;
+    }
+    const jboolean local = env->CallBooleanMethod(player, g_session.is_local);
+    if (ClearException(env) || local != JNI_TRUE) {
+        env->DeleteLocalRef(player);
+        message = "无法确认本地玩家身份";
+        return nullptr;
+    }
+    return player;
+}
+
+bool IsCurrentSinglePlayer(JNIEnv* env, jobject player) {
+    if (!player) return false;
+    std::string reason;
+    jobject current = AcquireSinglePlayerForWrite(env, reason);
+    if (!current) return false;
+    const bool same = env->IsSameObject(current, player) == JNI_TRUE;
+    env->DeleteLocalRef(current);
+    return same;
+}
+
 void UpdatePlayerResourceBridge() {
-    g_status.endurance_recovery_enabled = g_endurance_recovery_requested;
-    g_status.durability_protection_enabled = g_durability_protection_requested;
+    g_status.endurance_recovery_enabled = false;
+    g_status.durability_protection_enabled = false;
+    g_status.player_ready = false;
     JNIEnv* env = GetCurrentJniEnvironment();
-    if (env == nullptr || !Initialize(env)) {
-        g_status.initialized = false;
-        g_status.player_ready = false;
-        g_status.session_mode = PlayerResourceSessionMode::Unknown;
-        g_status.message = "体力与耐久桥接尚未初始化";
+    g_status.initialized = false;
+    jobject player = AcquireSinglePlayerForWrite(env, g_status.message, &g_status.session_mode);
+    if (!player) {
+        g_status.endurance = 0.0f;
+        g_status.primary_condition = g_status.primary_condition_max = 0;
+        g_status.secondary_condition = g_status.secondary_condition_max = 0;
         return;
     }
-
-    g_status.initialized = true;
-    g_status.session_mode = ReadSessionMode(env);
-    const bool multiplayer =
-        g_status.session_mode == PlayerResourceSessionMode::MultiplayerClient;
-    UpdateEnduranceCompensationBridge(
-        multiplayer && g_endurance_recovery_requested);
-    jobject player = env->CallStaticObjectMethod(g_bindings.iso_player, g_bindings.get_player);
-    if (player == nullptr || ClearException(env)) {
-        if (player != nullptr) env->DeleteLocalRef(player);
-        g_status.player_ready = false;
-        g_status.endurance = 0.0f;
-        g_status.primary_condition = 0;
-        g_status.primary_condition_max = 0;
-        g_status.secondary_condition = 0;
-        g_status.secondary_condition_max = 0;
-        g_status.message = "等待进入存档并创建玩家";
+    g_status.initialized = Initialize(env);
+    if (!g_status.initialized) {
+        g_status.message = "体力与耐久桥接尚未初始化";
+        env->DeleteLocalRef(player);
         return;
     }
     g_status.player_ready = true;
+    g_status.endurance_recovery_enabled = g_endurance_recovery_requested;
+    g_status.durability_protection_enabled = g_durability_protection_requested;
 
     jobject endurance_stat = env->GetStaticObjectField(
         g_bindings.character_stat, g_bindings.endurance_stat);
@@ -258,7 +299,7 @@ void UpdatePlayerResourceBridge() {
         g_status.endurance = env->CallFloatMethod(
             stats, g_bindings.stats_get, endurance_stat);
         if (!ClearException(env)) {
-            if (!multiplayer && g_endurance_recovery_requested) {
+            if (g_status.endurance_recovery_enabled && IsCurrentSinglePlayer(env, player)) {
                 if (g_status.endurance < maximum - 0.001f) {
                     const jboolean changed = env->CallBooleanMethod(
                         stats, g_bindings.stats_set, endurance_stat, maximum);
@@ -287,14 +328,14 @@ void UpdatePlayerResourceBridge() {
     jobject secondary = env->CallObjectMethod(player, g_bindings.get_secondary_item);
     bool restored_item = false;
     if (!ClearException(env)) {
-        if (g_durability_protection_requested) {
+        if (g_status.durability_protection_enabled && IsCurrentSinglePlayer(env, player)) {
             restored_item |= RestoreItem(
-                env, player, primary, g_status.session_mode,
+                env, primary,
                 g_status.primary_condition, g_status.primary_condition_max);
             if (secondary != nullptr &&
                 (primary == nullptr || env->IsSameObject(primary, secondary) != JNI_TRUE)) {
                 restored_item |= RestoreItem(
-                    env, player, secondary, g_status.session_mode,
+                    env, secondary,
                     g_status.secondary_condition, g_status.secondary_condition_max);
             } else {
                 g_status.secondary_condition = g_status.primary_condition;
@@ -323,13 +364,8 @@ void UpdatePlayerResourceBridge() {
         }
     }
 
-    if (restored_item &&
-        g_status.session_mode == PlayerResourceSessionMode::MultiplayerClient) {
-        g_status.message = "已恢复手持装备耐久并提交 SyncItemFields";
-    } else if (restored_item) {
+    if (restored_item) {
         g_status.message = "已恢复手持装备耐久";
-    } else if (multiplayer && g_endurance_recovery_requested) {
-        g_status.message = GetEnduranceCompensationStatus().message;
     } else if (g_endurance_recovery_requested ||
                g_durability_protection_requested) {
         g_status.message = "体力与手持装备保护运行中";
@@ -349,13 +385,15 @@ const PlayerResourceStatus& GetPlayerResourceStatus() {
 }
 
 void SetEnduranceRecoveryEnabled(bool enabled) {
-    g_endurance_recovery_requested = enabled;
-    g_status.endurance_recovery_enabled = enabled;
+    g_endurance_recovery_requested = enabled && g_status.player_ready &&
+        ReadSessionMode(GetCurrentJniEnvironment()) == PlayerResourceSessionMode::Local;
+    g_status.endurance_recovery_enabled = g_endurance_recovery_requested;
 }
 
 void SetDurabilityProtectionEnabled(bool enabled) {
-    g_durability_protection_requested = enabled;
-    g_status.durability_protection_enabled = enabled;
+    g_durability_protection_requested = enabled && g_status.player_ready &&
+        ReadSessionMode(GetCurrentJniEnvironment()) == PlayerResourceSessionMode::Local;
+    g_status.durability_protection_enabled = g_durability_protection_requested;
 }
 
 }  // namespace pztrainer::bridge

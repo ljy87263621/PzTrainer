@@ -15,10 +15,10 @@ final class GameCompatibility {
         return expected.equals(actual) ? "" : "游戏版本不匹配：桥接要求 revision=" + expected + "，当前=" + actual;
     }
 
-    private static void method(Class<?> owner, String name, Class<?> result, Class<?>... parameters) throws ReflectiveOperationException {
-        Method method = owner.getDeclaredMethod(name, parameters);
-        if (!Modifier.isStatic(method.getModifiers()) || method.getReturnType() != result)
-            throw new NoSuchMethodException(owner.getName() + "." + name + " 返回值或 static 签名已改变");
+    private static void localToggle(Class<?> player, String name) throws ReflectiveOperationException {
+        Method method = player.getMethod(name, boolean.class);
+        if (Modifier.isStatic(method.getModifiers()) || method.getReturnType() != void.class)
+            throw new NoSuchMethodException(player.getName() + "." + name + "(boolean)");
     }
 
     private static String inspect() {
@@ -33,18 +33,9 @@ final class GameCompatibility {
             String failure = revisionFailure(baseline.getProperty("revision"), String.valueOf(revisionClass.getField("REVISION").get(null)));
             if (!failure.isEmpty()) return failure;
             Class<?> player = Class.forName("zombie.characters.IsoPlayer", false, loader);
-            Class<?> manager = Class.forName("zombie.core.ActionManager", false, loader);
-            method(manager, "isDone", boolean.class, player, byte.class);
-            method(manager, "isRejected", boolean.class, player, byte.class);
-            method(manager, "getDuration", int.class, player, byte.class);
-            method(manager, "remove", void.class, player, byte.class);
-            Class<?> connectionPlayer = Class.forName("zombie.network.fields.character.ConnectionPlayer", false, loader);
-            Class<?> action = Class.forName("zombie.core.Action", false, loader);
-            if (action.getDeclaredField("player").getType() != connectionPlayer)
-                throw new NoSuchFieldException("Action.player 类型已改变");
-            Class<?> container = Class.forName("zombie.network.fields.ContainerID", false, loader);
-            if (container.getField("player").getType() != connectionPlayer)
-                throw new NoSuchFieldException("ContainerID.player 类型已改变");
+            localToggle(player, "setGodMod");
+            localToggle(player, "setNoClip");
+            localToggle(player, "setInvisible");
             return "";
         } catch (ReflectiveOperationException | LinkageError | java.io.IOException | SecurityException error) {
             return "游戏 API 与桥接基线不兼容：" + error;

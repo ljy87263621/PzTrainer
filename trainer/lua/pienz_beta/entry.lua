@@ -20,7 +20,6 @@ for _,name in ipairs({'building','inventory','needs','fishing','reload','weight'
 end
 app.context=Modules.context.new(app)
 app.available.context=hasEvent('OnFillInventoryObjectContextMenu') and hasEvent('OnFillWorldObjectContextMenu') and true or false
-app.available.fishing=hasEvent('OnFishingActionMPUpdate') and true or false
 local domains={{'fluids','物品 · 液体补充'},{'vehicle','车辆 · 目标维护'},{'containers','地图 · 容器任务'},
     {'building','建筑 · 目录与预览'},{'corpses','地图 · 尸体清理'},{'inventory','物品 · 批量转移'},
     {'observations','地图 · 玩家观测'},{'fishing','钓鱼 · 鱼种尺寸'},{'maintenance','角色 · 维护与动作'},
@@ -79,10 +78,6 @@ if app.available.context then
     names[#names+1]='OnFillInventoryObjectContextMenu';names[#names+1]='OnFillWorldObjectContextMenu'
     bindings.OnFillInventoryObjectContextMenu=guarded(function(playerNum,menu,items) app.context:inventory(playerNum,menu,items) end)
     bindings.OnFillWorldObjectContextMenu=guarded(function(playerNum,menu,objects,test) app.context:world(playerNum,menu,objects,test) end)
-end
-if app.available.fishing then
-    names[#names+1]='OnFishingActionMPUpdate'
-    bindings.OnFishingActionMPUpdate=guarded(function(data) app.host:fishingUpdate(data) end)
 end
 local ok,err=pcall(function()
     -- Categories must already contain controls when the loader returns.

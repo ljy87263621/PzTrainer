@@ -42,11 +42,6 @@ struct PienzSpriteImage {
     float offset_y = 0.0f;
 };
 
-struct PienzFishEntry {
-    std::string full_type;
-    std::string label;
-};
-
 struct PienzTaskStatus {
     std::string kind, id, state;
     int progress = 0;
@@ -64,10 +59,10 @@ struct PienzPlayerEntry {
 
 ExtensionOptions& GetExtensionOptions();
 const std::string& GetExtensionStatus();
+const std::string& GetItemEspStatus();
 const std::vector<CreationOption>& GetCreationOptions();
 const std::vector<PienzBuildCatalogEntry>& GetPienzBuildCatalog();
 const std::vector<PienzSpriteImage>& GetPienzSpriteImages();
-const std::vector<PienzFishEntry>& GetPienzFishCatalog();
 const std::vector<PienzTaskStatus>& GetPienzTaskStatuses();
 const std::vector<PienzPlayerEntry>& GetPienzPlayers();
 bool ExtensionBridgeReady();

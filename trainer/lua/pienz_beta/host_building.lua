@@ -23,7 +23,8 @@ function M.attach(h)
         return saved and saved[key]==true or false
     end
     function h:saveBuildingFavorite(key,value)
-        local p=getPlayer();assert(p,'SESSION_NOT_READY')
+        assert(self:permission('building'),'NO_PERMISSION')
+        local p=getPlayer()
         local data=p:getModData();data.PZSA_BetaBuildFavorites=data.PZSA_BetaBuildFavorites or {};data.PZSA_BetaBuildFavorites[key]=value or nil
     end
     function h:buildingTexture(r)
@@ -40,10 +41,10 @@ function M.attach(h)
         local function same()
             local s=h:session()
             return not closed and s.ready and s.player==expected.player and s.world==expected.world and s.cell==expected.cell and
-                s.connection==expected.connection and s.environment==expected.environment and s.online==expected.online
+                s.connection==expected.connection and s.environment==expected.environment and s.online==expected.online and s.mode==expected.mode
         end
         assert(cell:getDrag(number)==nil,'WORLD_CURSOR_BUSY')
-        if isClient() and p:isBuildCheat() then assert(h:capability('UseBuildCheat'),'NO_PERMISSION') end
+        assert(h:permission('building'),'NO_PERMISSION')
         local containers=ISInventoryPaneContextMenu.getContainers(p)
         local cursor=ISBuildIsoEntity:new(p,r.object,1,containers,nil)
         cursor.buildPanelLogic:autoPopulateInputs()

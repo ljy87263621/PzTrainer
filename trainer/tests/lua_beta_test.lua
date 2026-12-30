@@ -88,14 +88,13 @@ if selected("Fluids") then
     eq(a.amount,1,"moved item not modified")
     eq(e:snapshot().phase,"PARTIAL","partial refill reports skipped item")
     b.amount=0;h.s.online=true;e:tick();rows=f:refresh()
-    f:submit({rows[2].token},"Water",e.epoch)
-    for i=1,5 do e:tick() end
-    eq(e:snapshot().phase,"SUBMITTED_UNCONFIRMED","client prediction never claims server success")
-    check(e:snapshot().evidence~="SERVER_ACKNOWLEDGED","no fabricated server evidence")
+    eq(f:submit({rows[2].token},"Water",e.epoch),-4,"multiplayer fill refused")
+    e:tick();eq(b.amount,0,"multiplayer fill leaves item untouched")
+    h.s.online=false;e:tick()
     b.amount=0;rows=f:refresh();f:submit({rows[2].token},"Water",e.epoch)
     b.owned=false;e:tick();eq(b.amount,0,"dropped item is not refilled")
     for i=1,3 do e:tick() end
-    h.s.online=false;e:tick();b.owned=true;b.amount=0;rows=f:refresh()
+    b.owned=true;b.amount=0;rows=f:refresh()
     h.fillFluid=function() end
     f:submit({rows[2].token},"Water",e.epoch)
     for i=1,3 do e:tick() end
@@ -139,9 +138,10 @@ if selected("Containers") then
     h.inArea=false;h.time=h.time+100;e:tick()
     eq(e:snapshot().phase,"CANCELLED","leaving floor or area stops remaining work")
     eq(c.count,remaining,"cancel does not remove remaining items")
-    h.inArea=true;h.s.online=true;e:tick();c.count=1;cmod:submit(false,1,e.epoch,true)
-    for i=1,10 do h.time=h.time+100;e:tick() end
-    eq(e:snapshot().phase,"SUBMITTED_UNCONFIRMED","network clear is not server acknowledged")
+    h.inArea=true;h.s.online=true;e:tick();c.count=1
+    eq(cmod:submit(false,1,e.epoch,true),-4,"online clear denied")
+    eq(cmod:submit(true,1,e.epoch,true),-4,"online reroll denied")
+    e:tick();eq(c.count,1,"online reroll cannot clear first")
 end
 if selected("Vehicle") then
     check(Modules.vehicles~=nil,"vehicle module must implement explicit target selection")
@@ -177,6 +177,10 @@ if selected("Vehicle") then
     h.vehicleStep=function() return false end
     v:submit("repair",e.epoch);e:tick();e:tick()
     eq(e:snapshot().phase,"PARTIAL","skipped vehicle parts cannot report full success")
+    h.s.online=true;e:tick()
+    for _,action in ipairs({"repair","fuel","start"}) do
+        eq(v:submit(action,e.epoch),-4,"online vehicle operation denied: "..action)
+    end
     v:close();check(v:target()==nil,"unload clears selected references")
 end
 if selected("Host") then
@@ -199,17 +203,27 @@ if selected("Host") then
     local player={getInventory=function() return root end,isDead=function() return false end,isLocalPlayer=function() return true end,
         getCell=function() return cell end,getX=function() return 0 end,getY=function() return 0 end,getZ=function() return 0 end}
     cell={}
-    local world={};local online=false;local granted=false;local sends=0
+    local world={};local online=false;local granted=false;local mode="solo";local connection={}
     getPlayer=function() return player end;getCell=function() return cell end;getWorld=function() return world end
     isClient=function() return online end;isServer=function() return false end
     getTimestampMs=function() return 100 end
-    Capability={EditItem="edit",UseLootZed="loot",UseMechanicsCheat="mechanic"}
+    function player:isBuildCheat() return self.buildCheat==true end
+    isMultiplayer=function() return online end
+    local function compat(operation)
+        if operation=="session" then return mode end
+        if operation=="connection" then return connection end
+        if operation=="clock" then return 100 end
+        error("unexpected compatibility call")
+    end
+    PZSA_COMPAT=compat
+    Capability={EditItem="edit",UseBuildCheat="build",UseTimedActionInstantCheat="actions"}
     checkPermissions=function(p,c) return granted end
     Fluid={getAllFluids=function() return list({fluid}) end,Get=function(id) if id=="Water" then return fluid end end}
     instanceof=function(o,name) return name=="InventoryContainer" and o==carrier end
-    sendItemStats=function() error("world-container stats route cannot sync held inventory") end
-    bottle.syncItemFields=function() sends=sends+1 end
     local h=Modules.host.new()
+    Modules.host_followup.attach(h)
+    Modules.host_operations.attach(h)
+    Modules.host_weight.attach(h)
     check(h:session().ready,"live adapter recognizes local player")
     local items=h:ownedFluids();eq(#items,1,"adapter visits child bags")
     local r=h:fluidInfo(bottle);r.item=bottle
@@ -220,16 +234,49 @@ if selected("Host") then
     eq(h:fluidById("Water"),fluids[1],"registry wrapper identity is stable")
     check(h:canFill(bottle,fluids[1]),"compatible nonfull fluid accepted")
     h:fillFluid(bottle,fluids[1]);eq(fc.amount,2,"adapter fills free capacity only")
-    eq(sends,0,"offline writes do not send network packets")
-    online=true;check(not h:permission("fluids"),"network writes require actual capability")
-    granted=true;check(h:permission("fluids"),"granted capability enables operation")
-    fc.amount=1;h:fillFluid(bottle,fluids[1]);eq(sends,1,"online fill uses original held-item fields sync")
+    local localFeatures={"capacity","fluids","containers_clear","containers_reroll","vehicle","vehicle_extra","vehicle_restore","fishing"}
+    local authorized={"corpses","instant_actions","building","transfers","needs","reload"}
+    for _,feature in ipairs(localFeatures) do check(h:permission(feature),"solo permits "..feature) end
+    online=true;granted=true
+    for _,value in ipairs({"solo","unavailable","unknown","client"}) do
+        mode=value
+        for _,feature in ipairs(authorized) do check(not h:permission(feature),value.." denies "..feature) end
+        for _,feature in ipairs(localFeatures) do check(not h:permission(feature),value.." denies "..feature) end
+    end
+    PZSA_COMPAT=nil;check(not h:session().ready,"missing online bridge fails closed")
+    PZSA_COMPAT=function() error("not ready") end
+    check(not h:session().ready,"bridge exception fails closed")
+    PZSA_COMPAT=compat;mode="admin";connection=nil
+    check(not h:session().ready,"missing connection fails closed")
+    connection={}
+    for _,value in ipairs({"coop","admin"}) do
+        mode=value
+        for _,feature in ipairs(authorized) do check(h:permission(feature),value.." permits "..feature) end
+        for _,feature in ipairs(localFeatures) do check(not h:permission(feature),value.." denies "..feature) end
+        check(not h:permission("unknown"),"unknown actions denied")
+        check(not h:vehiclePermission("start",{}) and not h:extraVehicleAllowed(),"no vehicle write route")
+        check(not pcall(h.capacityOpen,h,{}),"capacity lease denied before opening")
+        fc.amount=1
+        check(not pcall(h.fillFluid,h,bottle,fluids[1]) and fc.amount==1,"direct fill denied")
+        local carStarted=false
+        local car={engineDoRunning=function() carStarted=true end,isEngineRunning=function() return true end}
+        check(not pcall(h.vehicleStep,h,car,"start") and not carStarted,"direct engine start denied")
+        granted=false
+        for _,feature in ipairs({"corpses","instant_actions"}) do
+            check(not h:permission(feature),"capability required for "..feature)
+        end
+        player.buildCheat=true;check(not h:permission("building"),"build override rechecks capability")
+        player.buildCheat=false;check(h:permission("building"),"ordinary preview uses vanilla rules")
+        granted=true
+    end
+    local e=Modules.task.new(h);e:tick()
+    local writes=0
+    check(e:submit("transfers",e.epoch,function() writes=writes+1 end)>0,"authorized task queued")
+    mode="client";e:tick()
+    check(writes==0 and e:snapshot().phase=="CANCELLED","role loss cancels queued work on the same connection")
+    mode="admin"
     h:invalidate(false);check(not h:session().ready,"disconnect invalidates still-present player")
     h:invalidate(true);check(h:session().ready,"connected session can recover")
-    checkPermissions=function(p,c) return c=="loot" end
-    check(not h:permission("containers_reroll"),"reroll requires clear permission before destructive phase")
-    checkPermissions=function() return true end
-    check(h:permission("containers_reroll"),"both capabilities allow reroll")
     local starts=h:vehiclePlan({},"start")
     check(#starts==1 and starts[1],"engine start plan must contain an executable step")
     local picker={isVisible=function() return true end,isMouseOver=function() return true end}
@@ -262,7 +309,8 @@ if selected("Host") then
     end} end
     eq(#h:vehicleCandidates(),1,"actual game vehicle Set is iterated without list indexing")
     check(h:vehicleValid(setVehicle,201),"set-backed vehicle identity validated before write")
-    online=false;local distributionCleared=false;local filled=false
+    online=false;check(not h:session().ready,"online role cannot authorize local edits while disconnecting")
+    mode="solo";local distributionCleared=false;local filled=false
     local distribution={clear=function() distributionCleared=true end}
     local roomDef={getProceduralSpawnedContainer=function() return distribution end}
     square.getRoom=function() return {getRoomDef=function() return roomDef end} end
@@ -347,7 +395,7 @@ if selected("UI") then
     app.context={enabled=false,setEnabled=function(self,v) self.enabled=v end,close=function(self) self.enabled=false end}
     app.corpses={};app.vehicle_extra={};app.reload={}
     app.weight={enabled=false,rows=function() return {} end,disable=function(self) self.enabled=false end}
-    app.available={context=true,fishing=true}
+    app.available={context=true}
     local ui=Modules.ui.new(app);ui:update()
     local p=ui.panels.fluids;check(p.visible,"Lua category opens domain panel")
     ui.panels.containers.armed=true;ui:update();check(not ui.panels.containers.armed,"hidden destructive panel releases confirmation")
@@ -395,6 +443,11 @@ if selected("UI") then
     h.fishingReady=function() return true end;click('下限 +');click('提交本次钓鱼配置')
     check(configured and configured[1]=='f1' and configured[2]>10 and configured[3]==100 and configured[4]==e.epoch,
         'fishing UI submits explicit species and selected size bounds')
+    h.allowed=false;p:render()
+    for _,hit in ipairs(p.hits) do
+        check(hit.label~="提交本次钓鱼配置" and hit.label~="刷新鱼种","unavailable fishing controls disabled")
+    end
+    h.allowed=true
     p=ui.panels.maintenance;h.nativeAmmoEnabled=function() return true end;p:render()
     local canReload=false;for _,hit in ipairs(p.hits) do if hit.label=='原版快速装填一次' then canReload=true end end
     check(not canReload,'native ammo mode disables one-shot reload UI')
@@ -424,7 +477,7 @@ if selected("UI") then
     local events={}
     Events={}
     for _,key in ipairs({"OnTick","OnPostUIDraw","OnKeyPressed","OnConnected","OnDisconnect","OnGameStart",
-        "OnFillInventoryObjectContextMenu","OnFillWorldObjectContextMenu","OnFishingActionMPUpdate"}) do
+        "OnFillInventoryObjectContextMenu","OnFillWorldObjectContextMenu"}) do
         local name=key;events[name]={};Events[name]={
             Add=function(fn) table.insert(events[name],fn) end,
             Remove=function(fn) for i=#events[name],1,-1 do if events[name][i]==fn then table.remove(events[name],i) end end end}
@@ -439,6 +492,7 @@ if selected("UI") then
         end}}
     getPlayer=function() return nil end;getCell=function() return nil end;getWorld=function() return nil end
     isClient=function() return false end;isServer=function() return false end;getTimestampMs=function() return 1 end
+    PZSA_COMPAT=nil
     local firstPanel=#allocated+1
     local cleanup=betaBundle();check(type(cleanup)=="function","loader receives Lua cleanup function")
     for name,list in pairs(events) do eq(#list,1,"one script-owned "..name.." handler") end
@@ -466,11 +520,51 @@ if selected("UI") then
     events.OnTick[1]()
     local cell={};local world={};local now=100;local mapReads=0
     local actor={isDead=function() return false end,isLocalPlayer=function() return true end,getCell=function() return cell end}
+    function actor:getPlayerNum() return 0 end
     getPlayer=function() return actor end;getCell=function() return cell end;getWorld=function() return world end
     getTimestampMs=function() return now end
-    PZSA_COMPAT=function(operation) if operation=='clock' then return now end;mapReads=mapReads+1;error('read adapter unavailable') end
+    PZSA_COMPAT=function(operation)
+        if operation=='clock' then return now end
+        if operation=='session' then return 'solo' end
+        if operation=='players' then mapReads=mapReads+1 end
+        error('read adapter unavailable')
+    end
     events.OnTick[1]();now=200;events.OnTick[1]();now=700;events.OnTick[1]()
     eq(mapReads,2,"observation failures are isolated and reads are throttled to 500ms: "..tostring(allocated[#allocated].message))
+    local connection={}
+    local mode
+    isClient=function() return true end
+    isMultiplayer=function() return true end
+    PZSA_COMPAT=function(operation)
+        if operation=='session' then return mode end
+        if operation=='connection' then return connection end
+        if operation=='clock' then return now end
+        if operation=='players' then return {} end
+        error('unexpected bridge operation')
+    end
+    local function clickable(kind,label)
+        for _,panel in ipairs(menuPanels) do
+            if panel.kind==kind then
+                panel:render()
+                for _,hit in ipairs(panel.hits) do if hit.label==label then return true end end
+                return false
+            end
+        end
+        error('missing panel '..kind)
+    end
+    for _,value in ipairs({'coop','admin','client','unavailable'}) do
+        mode=value
+        events.OnTick[1]()
+        check(not clickable('containers','确认清空风险'),value..' cannot arm container deletion')
+        check(not clickable('fishing','刷新鱼种'),value..' cannot activate local fishing')
+        check(not clickable('weight','刷新可达容器'),value..' cannot start capacity selection')
+        check(not clickable('maintenance','右键扩展菜单：关闭'),value..' cannot enable local menus')
+    end
+    isClient=function() return false end
+    isMultiplayer=function() return false end
+    mode='solo';events.OnTick[1]()
+    check(clickable('fishing','刷新鱼种'),'local fishing works without multiplayer events')
+    check(clickable('maintenance','右键扩展菜单：关闭'),'local menus return after entering solo')
     PZSA_COMPAT=nil
     local faults=0;getTimestampMs=function() faults=faults+1;error("simulated event failure") end
     events.OnTick[1]();events.OnTick[1]();eq(faults,1,"faulted event handler stops rather than failing each frame")
@@ -480,7 +574,7 @@ if selected("UI") then
     getTimestampMs=function() return 1 end
     local partialCleanup=betaBundle()
     eq(#events.OnFillInventoryObjectContextMenu,0,"context feature requires both original event surfaces")
-    eq(#events.OnFishingActionMPUpdate,1,"unrelated available fishing event still installs")
+    eq(#events.OnTick,1,"other features load independently of optional events")
     partialCleanup();Events.OnFillWorldObjectContextMenu=missing
     local createCategory=PZSA.ui.category;local beforeFailedLoad=#allocated
     PZSA.ui.category=function() return {toggle=function() error('simulated control registration failure') end} end

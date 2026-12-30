@@ -4,17 +4,16 @@
 #include <jni.h>
 
 #include <algorithm>
-#include <chrono>
 #include <cmath>
 #include <string>
 
 #include "bridge/jni_game_bridge.hpp"
+#include "bridge/local_player_access.hpp"
 
 namespace pztrainer::bridge {
 namespace {
 
 constexpr int kMaximumUiDepth = 16;
-constexpr auto kMultiplayerTeleportCooldown = std::chrono::seconds(240);
 
 struct Bindings {
     bool ready = false;
@@ -27,7 +26,6 @@ struct Bindings {
     jclass string_class = nullptr;
     jclass mouse = nullptr;
     jclass iso_player = nullptr;
-    jclass game_client = nullptr;
     jmethodID get_ui = nullptr;
     jmethodID list_size = nullptr;
     jmethodID list_get = nullptr;
@@ -49,7 +47,6 @@ struct Bindings {
     jmethodID get_max_y = nullptr;
     jmethodID get_mouse_x = nullptr;
     jmethodID get_mouse_y = nullptr;
-    jmethodID get_player = nullptr;
     jmethodID get_player_z = nullptr;
     jmethodID ensure_not_in_vehicle = nullptr;
     jmethodID set_x = nullptr;
@@ -59,40 +56,12 @@ struct Bindings {
     jmethodID set_last_y = nullptr;
     jmethodID set_last_z = nullptr;
     jmethodID ensure_on_tile = nullptr;
-    jfieldID client_flag = nullptr;
-    jfieldID game_client_instance = nullptr;
-    jmethodID send_player = nullptr;
 };
 
 Bindings g_bindings;
 PlayerTeleportStatus g_status;
 bool g_enabled = false;
 bool g_left_mouse_was_down = false;
-std::chrono::steady_clock::time_point g_cooldown_until{};
-
-void UpdateCooldownStatus() {
-    if (!g_status.cooldown_active) return;
-
-    const auto remaining = g_cooldown_until - std::chrono::steady_clock::now();
-    if (remaining <= std::chrono::steady_clock::duration::zero()) {
-        g_status.cooldown_active = false;
-        g_status.cooldown_remaining_seconds = 0;
-        return;
-    }
-
-    const auto remaining_milliseconds =
-        std::chrono::duration_cast<std::chrono::milliseconds>(remaining).count();
-    g_status.cooldown_remaining_seconds = static_cast<std::uint32_t>(
-        (remaining_milliseconds + 999) / 1000);
-}
-
-void BeginMultiplayerCooldown() {
-    g_cooldown_until =
-        std::chrono::steady_clock::now() + kMultiplayerTeleportCooldown;
-    g_status.cooldown_active = true;
-    g_status.cooldown_remaining_seconds =
-        static_cast<std::uint32_t>(kMultiplayerTeleportCooldown.count());
-}
 
 bool ClearException(JNIEnv* env) {
     if (!env->ExceptionCheck()) return false;
@@ -144,14 +113,12 @@ bool Initialize(JNIEnv* env) {
     g_bindings.string_class = LoadGlobalClass(env, "java/lang/String");
     g_bindings.mouse = LoadGlobalClass(env, "zombie/input/Mouse");
     g_bindings.iso_player = LoadGlobalClass(env, "zombie/characters/IsoPlayer");
-    g_bindings.game_client = LoadGlobalClass(env, "zombie/network/GameClient");
     if (g_bindings.ui_manager == nullptr || g_bindings.ui_element == nullptr ||
         g_bindings.world_map == nullptr ||
         g_bindings.world_map_api == nullptr ||
         g_bindings.array_list == nullptr || g_bindings.double_class == nullptr ||
         g_bindings.string_class == nullptr ||
-        g_bindings.mouse == nullptr || g_bindings.iso_player == nullptr ||
-        g_bindings.game_client == nullptr) {
+        g_bindings.mouse == nullptr || g_bindings.iso_player == nullptr) {
         return false;
     }
 
@@ -198,9 +165,6 @@ bool Initialize(JNIEnv* env) {
         g_bindings.mouse, "getXA", "()I");
     g_bindings.get_mouse_y = env->GetStaticMethodID(
         g_bindings.mouse, "getYA", "()I");
-    g_bindings.get_player = env->GetStaticMethodID(
-        g_bindings.iso_player, "getInstance",
-        "()Lzombie/characters/IsoPlayer;");
     g_bindings.get_player_z = env->GetMethodID(
         g_bindings.iso_player, "getZ", "()F");
     g_bindings.ensure_not_in_vehicle = env->GetMethodID(
@@ -216,13 +180,6 @@ bool Initialize(JNIEnv* env) {
         g_bindings.iso_player, "setLastZ", "(F)F");
     g_bindings.ensure_on_tile = env->GetMethodID(
         g_bindings.iso_player, "ensureOnTile", "()V");
-    g_bindings.client_flag = env->GetStaticFieldID(
-        g_bindings.game_client, "client", "Z");
-    g_bindings.game_client_instance = env->GetStaticFieldID(
-        g_bindings.game_client, "instance", "Lzombie/network/GameClient;");
-    g_bindings.send_player = env->GetMethodID(
-        g_bindings.game_client, "sendPlayer",
-        "(Lzombie/characters/IsoPlayer;)V");
 
     g_bindings.ready = !ClearException(env) &&
         g_bindings.get_ui != nullptr && g_bindings.list_size != nullptr &&
@@ -237,15 +194,13 @@ bool Initialize(JNIEnv* env) {
         g_bindings.ui_to_world_y != nullptr && g_bindings.get_min_x != nullptr &&
         g_bindings.get_min_y != nullptr && g_bindings.get_max_x != nullptr &&
         g_bindings.get_max_y != nullptr && g_bindings.get_mouse_x != nullptr &&
-        g_bindings.get_mouse_y != nullptr && g_bindings.get_player != nullptr &&
+        g_bindings.get_mouse_y != nullptr &&
         g_bindings.get_player_z != nullptr &&
         g_bindings.ensure_not_in_vehicle != nullptr &&
         g_bindings.set_x != nullptr && g_bindings.set_y != nullptr &&
         g_bindings.set_z != nullptr && g_bindings.set_last_x != nullptr &&
         g_bindings.set_last_y != nullptr && g_bindings.set_last_z != nullptr &&
-        g_bindings.ensure_on_tile != nullptr && g_bindings.client_flag != nullptr &&
-        g_bindings.game_client_instance != nullptr &&
-        g_bindings.send_player != nullptr;
+        g_bindings.ensure_on_tile != nullptr;
     return g_bindings.ready;
 }
 
@@ -325,8 +280,8 @@ jobject FindVisibleWorldMap(JNIEnv* env, jobject list, int depth) {
     return nullptr;
 }
 
-bool TeleportPlayer(JNIEnv* env, jobject player, float x, float y, float z,
-                    bool multiplayer) {
+bool TeleportPlayer(JNIEnv* env, jobject player, float x, float y, float z) {
+    if (!IsCurrentSinglePlayer(env, player)) return false;
     env->CallVoidMethod(player, g_bindings.ensure_not_in_vehicle);
     env->CallFloatMethod(player, g_bindings.set_x, x);
     env->CallFloatMethod(player, g_bindings.set_y, y);
@@ -335,69 +290,35 @@ bool TeleportPlayer(JNIEnv* env, jobject player, float x, float y, float z,
     env->CallFloatMethod(player, g_bindings.set_last_y, y);
     env->CallFloatMethod(player, g_bindings.set_last_z, z);
     env->CallVoidMethod(player, g_bindings.ensure_on_tile);
-    if (ClearException(env)) return false;
-    if (!multiplayer) return true;
-
-    jobject client = env->GetStaticObjectField(
-        g_bindings.game_client, g_bindings.game_client_instance);
-    if (client == nullptr || ClearException(env)) {
-        if (client != nullptr) env->DeleteLocalRef(client);
-        return false;
-    }
-    env->CallVoidMethod(client, g_bindings.send_player, player);
-    env->DeleteLocalRef(client);
     return !ClearException(env);
 }
 
 }  // namespace
 
 void UpdatePlayerTeleportBridge(bool input_blocked) {
-    g_status.enabled = g_enabled;
-    UpdateCooldownStatus();
+    g_status.enabled = false;
+    g_status.player_ready = false;
+    g_status.map_open = false;
     const bool left_mouse_down =
         (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
     const bool click_started = left_mouse_down && !g_left_mouse_was_down;
     g_left_mouse_was_down = left_mouse_down;
 
     JNIEnv* env = GetCurrentJniEnvironment();
-    if (env == nullptr || !Initialize(env)) {
-        g_status.initialized = false;
-        g_status.player_ready = false;
-        g_status.map_open = false;
+    g_status.initialized = false;
+    jobject player = AcquireSinglePlayerForWrite(env, g_status.message);
+    if (!player) return;
+    g_status.initialized = Initialize(env);
+    if (!g_status.initialized) {
         g_status.message = "地图传送桥接尚未初始化";
-        return;
-    }
-    g_status.initialized = true;
-    g_status.multiplayer = env->GetStaticBooleanField(
-        g_bindings.game_client, g_bindings.client_flag) == JNI_TRUE;
-    if (ClearException(env)) g_status.multiplayer = false;
-    if (!g_status.multiplayer && g_status.cooldown_active) {
-        g_cooldown_until = {};
-        g_status.cooldown_active = false;
-        g_status.cooldown_remaining_seconds = 0;
-    }
-
-    jobject player = env->CallStaticObjectMethod(
-        g_bindings.iso_player, g_bindings.get_player);
-    if (player == nullptr || ClearException(env)) {
-        if (player != nullptr) env->DeleteLocalRef(player);
-        g_status.player_ready = false;
-        g_status.map_open = false;
-        g_status.message = "等待进入存档并创建玩家";
-        return;
-    }
-    g_status.player_ready = true;
-
-    if (!g_enabled) {
-        g_status.map_open = false;
-        g_status.message = "地图传送待命";
         env->DeleteLocalRef(player);
         return;
     }
+    g_status.player_ready = true;
+    g_status.enabled = g_enabled;
 
-    if (g_status.cooldown_active) {
-        g_status.map_open = false;
-        g_status.message = "地图传送冷却中";
+    if (!g_enabled) {
+        g_status.message = "地图传送待命";
         env->DeleteLocalRef(player);
         return;
     }
@@ -469,17 +390,12 @@ void UpdatePlayerTeleportBridge(bool input_blocked) {
     const float target_x = std::floor(world_x) + 0.5f;
     const float target_y = std::floor(world_y) + 0.5f;
     const float target_z = std::floor(world_z);
-    if (TeleportPlayer(
-            env, player, target_x, target_y, target_z,
-            g_status.multiplayer)) {
+    if (TeleportPlayer(env, player, target_x, target_y, target_z)) {
         g_status.last_world_x = target_x;
         g_status.last_world_y = target_y;
         g_status.last_world_z = target_z;
         ++g_status.teleport_count;
-        if (g_status.multiplayer) BeginMultiplayerCooldown();
-        g_status.message = g_status.multiplayer
-            ? "已修改玩家位置并发送联机位置更新"
-            : "已修改玩家位置";
+        g_status.message = "已修改玩家位置";
     } else {
         g_status.message = "修改玩家位置失败";
     }
@@ -491,8 +407,14 @@ const PlayerTeleportStatus& GetPlayerTeleportStatus() {
 }
 
 void SetPlayerTeleportEnabled(bool enabled) {
+    if (enabled) {
+        JNIEnv* env = GetCurrentJniEnvironment();
+        jobject player = AcquireSinglePlayerForWrite(env, g_status.message);
+        if (player) env->DeleteLocalRef(player);
+        else enabled = false;
+    }
     g_enabled = enabled;
-    g_status.enabled = enabled;
+    g_status.enabled = enabled && g_status.player_ready;
 }
 
 }  // namespace pztrainer::bridge

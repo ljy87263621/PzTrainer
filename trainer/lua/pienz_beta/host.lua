@@ -22,30 +22,56 @@ local function values(collection,maximum)
     end
     return result
 end
+local function readCompat(name)
+    if not PZSA_COMPAT then return nil end
+    local ok,value=pcall(PZSA_COMPAT,name)
+    if ok then return value end
+    return nil
+end
+local soloOnly={capacity=true,fluids=true,containers_clear=true,containers_reroll=true,fishing=true,
+    vehicle=true,vehicle_extra=true,vehicle_restore=true}
+local vanillaActions={building=true,transfers=true,needs=true,reload=true}
+local capabilities={corpses="EditItem",instant_actions="UseTimedActionInstantCheat"}
 function M.new()
     local h={connectionToken={},disconnected=false,fluidCache={}}
     function h:invalidate(connected) self.connectionToken={};self.disconnected=not connected end
     function h:session()
-        local p=getPlayer();local cell=getCell();local online=isClient()==true
-        local ready=p~=nil and not p:isDead() and p:isLocalPlayer() and cell~=nil and p:getCell()==cell
-            and not (isServer and isServer()) and not (online and self.disconnected)
+        local p,cell,world=getPlayer(),getCell(),getWorld()
+        local online=isClient()==true
+        local mode=readCompat('session')
+        if not PZSA_COMPAT and not online and isMultiplayer and isMultiplayer()==false then mode='solo' end
         local connection=self.connectionToken
-        if online and PZSA_COMPAT then connection=PZSA_COMPAT('connection');ready=ready and connection~=nil end
-        return {player=p,world=getWorld(),cell=cell,connection=connection,
-            environment=_G,ready=ready,online=online}
+        if online then
+            connection=readCompat('connection')
+            if mode~='coop' and mode~='admin' and mode~='client' then mode='unavailable' end
+        elseif mode~='solo' or (isMultiplayer and isMultiplayer()) then
+            mode='unavailable'
+        end
+        local ready=mode~='unavailable' and not self.disconnected and connection~=nil and connection~=false and world~=nil
+            and p~=nil and not p:isDead() and p:isLocalPlayer() and cell~=nil and p:getCell()==cell
+            and not (isServer and isServer())
+        return {player=p,world=world,cell=cell,connection=connection,
+            environment=_G,ready=ready,online=online,mode=mode}
     end
-    function h:now() return PZSA_COMPAT and PZSA_COMPAT('clock') or getTimestampMs() end
+    function h:now() return readCompat('clock') or getTimestampMs() end
     function h:permission(feature)
         local s=self:session()
         if not s.ready then return false,"SESSION_NOT_READY" end
-        if not s.online or feature=="vehicle" then return true end
-        local name=feature=="containers_reroll" and "UseLootZed" or "EditItem"
+        if soloOnly[feature] then
+            if s.mode~="solo" then return false,"SOLO_REQUIRED" end
+            if feature=="capacity" and not PZSA_COMPAT then return false,"CAPACITY_API_UNAVAILABLE" end
+            return true
+        end
+        local name=capabilities[feature]
+        if not name and not vanillaActions[feature] then return false,"NO_PERMISSION" end
+        if s.mode=="solo" then return true end
+        if s.mode~="coop" and s.mode~="admin" then return false,"NO_PERMISSION" end
+        if feature=="building" and s.player:isBuildCheat() then name="UseBuildCheat" end
+        if not name then return true end
         local capability=Capability and Capability[name]
         if not capability or not checkPermissions then return false,"CAPABILITY_API_UNAVAILABLE" end
-        if checkPermissions(s.player,capability)~=true then return false,"NO_PERMISSION" end
-        if feature=="containers_reroll" then
-            if not Capability.EditItem or checkPermissions(s.player,Capability.EditItem)~=true then return false,"NO_PERMISSION" end
-        end
+        local ok,granted=pcall(checkPermissions,s.player,capability)
+        if not ok or granted~=true then return false,"NO_PERMISSION" end
         return true
     end
     function h:owned(item)
@@ -133,10 +159,8 @@ function M.new()
     function h:fillFluid(item,fluid)
         assert(self:permission("fluids"),"NO_PERMISSION")
         assert(self:canFill(item,fluid),"INVALID_FLUID_TARGET")
-        if isClient() then assert(item.syncItemFields,"SYNC_API_UNAVAILABLE") end
         local fc=item:getFluidContainer()
         fc:addFluid(fluid.raw,fc:getCapacity()-fc:getAmount())
-        if isClient() then item:syncItemFields() end
     end
     function h:containerScanner(radius)
         local s=self:session();local p=s.player
@@ -183,12 +207,6 @@ function M.new()
         assert(self:permission("containers_clear"),"NO_PERMISSION")
         local c=t.container;local list=c:getItems();local items={}
         for i=0,math.min(list:size(),maximum,128)-1 do items[#items+1]=list:get(i) end
-        if isClient() then
-            assert(ArrayList and sendRemoveItemsFromContainer,"SYNC_API_UNAVAILABLE")
-            local batch=ArrayList.new()
-            for _,item in ipairs(items) do batch:add(item) end
-            sendRemoveItemsFromContainer(c,batch)
-        end
         for _,item in ipairs(items) do c:Remove(item) end
         c:setDrawDirty(true)
         return #items
@@ -196,16 +214,9 @@ function M.new()
     function h:rerollContainer(t)
         assert(self:permission("containers_reroll"),"NO_PERMISSION")
         local c=t.container
-        if isClient() then
-            assert(sendClientCommand,"SYNC_API_UNAVAILABLE")
-            sendClientCommand(getPlayer(),"object","clearContainerExplore",{
-                x=t.square:getX(),y=t.square:getY(),z=t.square:getZ(),index=t.index,containerIndex=t.slot})
-            c:setExplored(false);c:requestServerItemsForContainer()
-        else
-            c:setExplored(false)
-            t.square:getRoom():getRoomDef():getProceduralSpawnedContainer():clear()
-            ItemPicker.fillContainer(c,getPlayer());c:setExplored(true)
-        end
+        c:setExplored(false)
+        t.square:getRoom():getRoomDef():getProceduralSpawnedContainer():clear()
+        ItemPicker.fillContainer(c,getPlayer());c:setExplored(true)
         c:setDrawDirty(true)
     end
     function h:vehicleMembership()
@@ -246,14 +257,7 @@ function M.new()
         end
         return best
     end
-    function h:vehiclePermission(action,v)
-        local s=self:session()
-        if not s.ready then return false,"SESSION_NOT_READY" end
-        if not s.online then return true end
-        if action=="start" then return v:isDriver(s.player),"DRIVER_REQUIRED" end
-        local capability=Capability and Capability.UseMechanicsCheat
-        return capability~=nil and checkPermissions~=nil and checkPermissions(s.player,capability)==true,"MECHANICS_PERMISSION_REQUIRED"
-    end
+    function h:vehiclePermission() return self:permission("vehicle") end
     function h:vehiclePlan(v,action)
         if action=="start" then return {"start"} end
         local result={};local parts=v:getParts()
@@ -269,35 +273,22 @@ function M.new()
     function h:vehicleStep(v,action,part)
         assert(self:vehiclePermission(action,v),"NO_PERMISSION")
         if action=="start" then
-            if isClient() then
-                local haveKey=getPlayer():getInventory():haveThisKeyId(v:getKeyId())~=nil
-                sendClientCommand(getPlayer(),"vehicle","startEngine",{haveKey=haveKey})
-            else v:engineDoRunning();return true,v:isEngineRunning() end
-            return true,false
+            v:engineDoRunning();return true,v:isEngineRunning()
         end
         if v:getPartById(part:getId())~=part or part:isInventoryItemUninstalled() then return false end
         if action=="repair" then
             local item=part:getInventoryItem();if not item then return false end
-            if isClient() then
-                sendClientCommand(getPlayer(),"vehicle","fixPart",{vehicle=v:getId(),part=part:getId(),condition=100,haveBeenRepaired=0})
-            else
-                part:setCondition(100);item:setCondition(item:getConditionMax());item:setHaveBeenRepaired(0)
-                part:doInventoryItemStats(item,part:getMechanicSkillInstaller())
-                if part:isContainer() and not part:getItemContainer() then
-                    part:setContainerContentAmount(part:getContainerContentAmount())
-                end
-                v:updatePartStats();v:updateBulletStats()
-                return true,part:getCondition()==100 and item:getCondition()==item:getConditionMax()
+            part:setCondition(100);item:setCondition(item:getConditionMax());item:setHaveBeenRepaired(0)
+            part:doInventoryItemStats(item,part:getMechanicSkillInstaller())
+            if part:isContainer() and not part:getItemContainer() then
+                part:setContainerContentAmount(part:getContainerContentAmount())
             end
+            v:updatePartStats();v:updateBulletStats()
+            return true,part:getCondition()==100 and item:getCondition()==item:getConditionMax()
         elseif action=="fuel" and part:getContainerContentType()=="Gasoline" then
-            if isClient() then
-                sendClientCommand(getPlayer(),"vehicle","setContainerContentAmount",{vehicle=v:getId(),part=part:getId(),amount=part:getContainerCapacity()})
-            else
-                part:setContainerContentAmount(part:getContainerCapacity())
-                return true,math.abs(part:getContainerContentAmount()-part:getContainerCapacity())<=0.001
-            end
+            part:setContainerContentAmount(part:getContainerCapacity())
+            return true,math.abs(part:getContainerContentAmount()-part:getContainerCapacity())<=0.001
         else return false end
-        return true,false
     end
     function h:refreshProjection()
         local core=getCore();self.projection={zoom=core:getZoom(0)}

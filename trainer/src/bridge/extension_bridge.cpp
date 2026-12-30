@@ -9,8 +9,10 @@
 #include <unordered_map>
 
 #include "bridge/jni_game_bridge.hpp"
+#include "bridge/local_player_access.hpp"
 #include "bridge/lua_ui_bridge.hpp"
 #include "features/vehicle/vehicle_physics_bridge.hpp"
+#include "features/visual/item_esp_settings.hpp"
 #include "settings/ui_preferences.hpp"
 
 namespace pztrainer::bridge {
@@ -25,8 +27,6 @@ std::vector<CreationOption> g_creation;
 std::vector<PienzBuildCatalogEntry> g_pienz_build_catalog;
 std::string g_pienz_sprite_payload;
 std::vector<PienzSpriteImage> g_pienz_sprite_images;
-std::string g_pienz_fish_payload;
-std::vector<PienzFishEntry> g_pienz_fish_catalog;
 std::vector<PienzTaskStatus> g_pienz_tasks;
 std::vector<PienzPlayerEntry> g_pienz_players;
 std::string g_heartbeat;
@@ -34,6 +34,10 @@ std::unordered_map<std::string, std::string> g_access;
 std::chrono::steady_clock::time_point g_access_time{};
 jclass g_runtime = nullptr;
 jmethodID g_update = nullptr;
+jmethodID g_item_esp = nullptr;
+jmethodID g_item_status = nullptr;
+jmethodID g_option_restriction = nullptr;
+std::string g_item_message = "等待游戏角色";
 jmethodID g_snapshot = nullptr;
 jmethodID g_command = nullptr;
 std::chrono::steady_clock::time_point g_next_update{};
@@ -76,20 +80,69 @@ bool Initialize(JNIEnv* env) {
     g_update = env->GetStaticMethodID(local, "update", "(IIZZ)V");
     g_snapshot = env->GetStaticMethodID(local, "snapshot", "()Ljava/lang/String;");
     g_command = env->GetStaticMethodID(local, "command", "(Ljava/lang/String;Ljava/lang/String;I)Z");
-    if (!ClearException(env) && g_update && g_snapshot && g_command)
+    g_item_esp = env->GetStaticMethodID(local, "itemEsp", "(IIIFFFFLjava/lang/String;)V");
+    g_item_status = env->GetStaticMethodID(local, "itemEspStatus", "()Ljava/lang/String;");
+    g_option_restriction = env->GetStaticMethodID(local, "nativeOptionRestriction",
+        "(Lzombie/characters/IsoPlayer;Z)Ljava/lang/String;");
+    if (!ClearException(env) && g_update && g_snapshot && g_command && g_item_esp &&
+        g_item_status && g_option_restriction)
         g_runtime = static_cast<jclass>(env->NewGlobalRef(local));
     env->DeleteLocalRef(local);
     return g_runtime != nullptr;
+}
+
+void UpdateItemEsp(JNIEnv* env) {
+    using namespace features::visual;
+    const auto& options = GetItemEspSettings();
+    static ItemEspSettings last;
+    static bool sent = false;
+    if (!sent || last.enabled != options.enabled || last.show_names != options.show_names ||
+        last.show_icons != options.show_icons || last.visible_names != options.visible_names ||
+        last.visible_icons != options.visible_icons || last.show_ground != options.show_ground ||
+        last.show_containers != options.show_containers || last.range != options.range ||
+        last.maximum != options.maximum || last.color != options.color || last.blacklist != options.blacklist) {
+        std::string types;
+        for (const auto& name : options.blacklist) {
+            if (name.empty() || name.find_first_of("\r\n") != std::string::npos) continue;
+            types += name;
+            types.push_back('\n');
+        }
+        jstring blacklist = ToJava(env, types);
+        if (ClearException(env) || !blacklist) {
+            g_item_message = "无法同步物品黑名单";
+            return;
+        }
+        const jint flags = (options.enabled ? 1 : 0) | (options.show_names ? 2 : 0) |
+            (options.show_icons ? 4 : 0) | (options.visible_names ? 8 : 0) |
+            (options.visible_icons ? 16 : 0) | (options.show_ground ? 32 : 0) |
+            (options.show_containers ? 64 : 0);
+        env->CallStaticVoidMethod(g_runtime, g_item_esp, flags, options.range, options.maximum,
+            options.color[0], options.color[1], options.color[2], options.color[3], blacklist);
+        env->DeleteLocalRef(blacklist);
+        if (ClearException(env)) {
+            g_item_message = "物品 ESP 设置未能应用";
+            return;
+        }
+        last = options;
+        sent = true;
+    }
+    if (!options.enabled) {
+        g_item_message = "物品 ESP 已关闭";
+        return;
+    }
+    jstring message = static_cast<jstring>(env->CallStaticObjectMethod(g_runtime, g_item_status));
+    if (!ClearException(env)) g_item_message = FromJava(env, message);
+    if (message) env->DeleteLocalRef(message);
 }
 
 }  // namespace
 
 ExtensionOptions& GetExtensionOptions() { return g_options; }
 const std::string& GetExtensionStatus() { return g_status; }
+const std::string& GetItemEspStatus() { return g_item_message; }
 const std::vector<CreationOption>& GetCreationOptions() { return g_creation; }
 const std::vector<PienzBuildCatalogEntry>& GetPienzBuildCatalog() { return g_pienz_build_catalog; }
 const std::vector<PienzSpriteImage>& GetPienzSpriteImages() { return g_pienz_sprite_images; }
-const std::vector<PienzFishEntry>& GetPienzFishCatalog() { return g_pienz_fish_catalog; }
 const std::vector<PienzTaskStatus>& GetPienzTaskStatuses() {
     static const std::vector<PienzTaskStatus> empty;
     return std::chrono::steady_clock::now() - g_access_time > std::chrono::seconds(2) ? empty : g_pienz_tasks;
@@ -99,8 +152,20 @@ const std::vector<PienzPlayerEntry>& GetPienzPlayers() {
     return std::chrono::steady_clock::now() - g_access_time > std::chrono::seconds(2) ? empty : g_pienz_players;
 }
 bool ExtensionBridgeReady() { return g_runtime != nullptr; }
+
+std::string NativeOptionDisabledReason(JNIEnv* env, jobject player, NativePlayerOption option) {
+    if (!env || !player || !g_runtime) return "等待角色与游戏桥接";
+    jstring result = static_cast<jstring>(env->CallStaticObjectMethod(g_runtime,
+        g_option_restriction, player, option == NativePlayerOption::TimedAction ? JNI_TRUE : JNI_FALSE));
+    if (ClearException(env) || !result) return "无法确认当前角色权限";
+    std::string reason = FromJava(env, result);
+    env->DeleteLocalRef(result);
+    return ClearException(env) ? "无法确认当前角色权限" : reason;
+}
 std::string ExtensionDisabledReason(const std::string& key) {
     if (!ExtensionBridgeReady()) return "等待游戏桥接初始化";
+    if (settings::IsSafeModeEnabled() && key.rfind("pienz_", 0) == 0)
+        return "安全模式已开启，扩展操作已暂停";
     if (std::chrono::steady_clock::now() - g_access_time > std::chrono::seconds(2)) return "等待会话状态更新";
     const auto found = g_access.find(key);
     return found == g_access.end() ? "等待功能状态更新" : found->second;
@@ -112,6 +177,7 @@ void UpdateExtensionBridge(bool controls_blocked) {
     g_next_update = now + std::chrono::milliseconds(g_runtime == nullptr ? 1000 : 100);
     JNIEnv* env = GetCurrentJniEnvironment();
     if (env == nullptr || !Initialize(env)) return;
+    UpdateItemEsp(env);
     if ((g_options.flags & 1024) != 0 && ExtensionDisabledReason("flag:1024").empty() &&
         !features::EnsureVehiclePhysicsBridge(env, g_status)) {
         g_native_error = g_status;
@@ -159,12 +225,9 @@ void UpdateExtensionBridge(bool controls_blocked) {
     const auto build_separator = payload.find('\x1f');
     const std::string catalogue = build_separator == std::string::npos ? payload : payload.substr(0, build_separator);
     const std::string build_payload = build_separator == std::string::npos ? "" : payload.substr(build_separator + 1);
-    const auto fish_separator = build_payload.find('\x1b');
-    const std::string build_and_images = fish_separator == std::string::npos ? build_payload : build_payload.substr(0, fish_separator);
-    const std::string fish_payload = fish_separator == std::string::npos ? "" : build_payload.substr(fish_separator + 1);
-    const auto image_separator = build_and_images.find('\x1c');
-    const std::string build_catalogue = image_separator == std::string::npos ? build_and_images : build_and_images.substr(0, image_separator);
-    const std::string sprite_payload = image_separator == std::string::npos ? "" : build_and_images.substr(image_separator + 1);
+    const auto image_separator = build_payload.find('\x1c');
+    const std::string build_catalogue = image_separator == std::string::npos ? build_payload : build_payload.substr(0, image_separator);
+    const std::string sprite_payload = image_separator == std::string::npos ? "" : build_payload.substr(image_separator + 1);
     if (catalogue != g_catalogue) {
         g_catalogue = catalogue;
         g_creation.clear();
@@ -242,15 +305,6 @@ void UpdateExtensionBridge(bool controls_blocked) {
             image.offset_x = std::stof(fields[10]); image.offset_y = std::stof(fields[11]);
             if (image.texture_id > 0 && !image.sprite.empty()) g_pienz_sprite_images.push_back(std::move(image));
         } catch (...) {}
-    }
-    if (fish_payload == g_pienz_fish_payload) return;
-    g_pienz_fish_payload = fish_payload;
-    g_pienz_fish_catalog.clear();
-    std::istringstream fish_lines(fish_payload);
-    while (std::getline(fish_lines, line)) {
-        const auto tab = line.find('\t');
-        if (tab == std::string::npos || tab == 0 || tab + 1 >= line.size()) continue;
-        g_pienz_fish_catalog.push_back({line.substr(0, tab), line.substr(tab + 1)});
     }
 }
 

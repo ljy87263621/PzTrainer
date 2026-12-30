@@ -152,14 +152,14 @@ void DrawLegacyMenu(const bridge::FarmingSnapshot& snapshot,
 
 void DrawStatus(const bridge::FarmingSnapshot& snapshot) {
     cards::BeginSection("FarmingStatus", "会话与同步状态");
-    controls::Hint(snapshot.ready ? (snapshot.online ? "联机客户端：命令走原版农业同步" : "本地权威农业状态")
+    controls::Hint(snapshot.ready ? (snapshot.online ? "联机农业管理" : "单机农业管理")
                                  : "等待存活角色、地图与农业系统");
     controls::Hint(snapshot.message.c_str());
     ImGui::Text("已提交 %d  ·  已观察 %d  ·  跳过 %d  ·  结果不确定 %d  ·  剩余 %d",
         snapshot.submitted, snapshot.observed, snapshot.skipped,
         snapshot.uncertain, snapshot.remaining);
     if (snapshot.online) {
-        controls::Hint("普通客户端使用原版农业命令入口，不代表服务器必然接受；服务器模组、反作弊和目标状态仍可拒绝或回滚。结果以回传状态为准。");
+        controls::Hint("联机操作需要本机主持或独立服管理员身份及农业管理权限，结果以服务器回传为准。");
     }
     components::EndCard();
 }
@@ -203,9 +203,11 @@ void DrawFarmingPage() {
         g_options.phase = phase_max;
         g_options.preview_stale = true;
     }
+    ImGui::BeginDisabled(!bridge::FarmingActionReason(snapshot, "stage").empty());
     if (controls::IntegerRow("生长阶段", &g_options.phase, 1, phase_max))
         g_options.preview_stale = true;
-    ImGui::Text("指定目标作物时按该作物定义限制阶段；选择全部作物时允许 1–31，不支持目标阶段的作物会跳过。联机只允许服务端可观察的生长前进。");
+    ImGui::EndDisabled();
+    controls::Hint("催熟和调整阶段仅限单机。选择全部作物时允许 1–31，超出作物阶段范围的目标会跳过。");
     components::EndCard();
 
     ImGui::TableSetColumnIndex(1);
@@ -263,7 +265,7 @@ void DrawFarmingPage() {
         else if (!reason.empty()) controls::Hint(reason.c_str());
         else if (requires_confirmation && !g_options.destroy_confirmed)
             controls::Hint(preview.action == "harvest"
-                ? "先确认收获；服务器会按原版规则将产物放入背包并改变作物状态。"
+                ? "确认收获后，原版农业系统会将产物放入背包并改变作物状态。"
                 : "先勾选确认，毁作物会直接改变世界状态。");
     } else {
         controls::Hint("选择操作后生成预览；执行前会复核会话、位置和目标身份。");

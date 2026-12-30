@@ -5,25 +5,21 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
-#include <chrono>
 #include <string>
 
 #include "bridge/jni_game_bridge.hpp"
 #include "bridge/player_effect_bridge.hpp"
-#include "bridge/server_player_effect_bridge.hpp"
+#include "bridge/local_player_access.hpp"
 
 namespace pztrainer::bridge {
 namespace {
 
 struct Bindings {
     bool ready = false;
-    jclass game_client = nullptr;
     jclass iso_player = nullptr;
     jclass body_damage = nullptr;
     jclass body_part = nullptr;
     jclass array_list = nullptr;
-    jfieldID client_flag = nullptr;
-    jmethodID get_player = nullptr;
     jmethodID get_body_damage = nullptr;
     jmethodID get_body_parts = nullptr;
     jmethodID list_size = nullptr;
@@ -44,7 +40,6 @@ struct Bindings {
     jmethodID part_is_infected_wound = nullptr;
     jmethodID part_get_wound_infection_level = nullptr;
     jmethodID part_set_wound_infection_level = nullptr;
-    jmethodID send_player_damage = nullptr;
 };
 
 Bindings g_bindings;
@@ -55,7 +50,6 @@ bool g_hunger_requested = false;
 bool g_thirst_requested = false;
 bool g_negative_moodles_requested = false;
 bool g_infection_requested = false;
-std::chrono::steady_clock::time_point g_last_body_sync{};
 
 constexpr std::array<const char*, 12> kNegativeMoodleStats{
     "anger", "boredom", "discomfort", "foodsickness", "intoxication",
@@ -98,23 +92,18 @@ jclass LoadGlobalClass(JNIEnv* env, const char* binary_name) {
 
 bool Initialize(JNIEnv* env) {
     if (g_bindings.ready) return true;
-    g_bindings.game_client = LoadGlobalClass(env, "zombie/network/GameClient");
     g_bindings.iso_player = LoadGlobalClass(env, "zombie/characters/IsoPlayer");
     g_bindings.body_damage = LoadGlobalClass(
         env, "zombie/characters/BodyDamage/BodyDamage");
     g_bindings.body_part = LoadGlobalClass(
         env, "zombie/characters/BodyDamage/BodyPart");
     g_bindings.array_list = LoadGlobalClass(env, "java/util/ArrayList");
-    if (g_bindings.game_client == nullptr || g_bindings.iso_player == nullptr ||
+    if (g_bindings.iso_player == nullptr ||
         g_bindings.body_damage == nullptr || g_bindings.body_part == nullptr ||
         g_bindings.array_list == nullptr) {
         return false;
     }
 
-    g_bindings.client_flag = env->GetStaticFieldID(
-        g_bindings.game_client, "client", "Z");
-    g_bindings.get_player = env->GetStaticMethodID(
-        g_bindings.iso_player, "getInstance", "()Lzombie/characters/IsoPlayer;");
     g_bindings.get_body_damage = env->GetMethodID(
         g_bindings.iso_player, "getBodyDamage",
         "()Lzombie/characters/BodyDamage/BodyDamage;");
@@ -155,12 +144,8 @@ bool Initialize(JNIEnv* env) {
         g_bindings.body_part, "getWoundInfectionLevel", "()F");
     g_bindings.part_set_wound_infection_level = env->GetMethodID(
         g_bindings.body_part, "setWoundInfectionLevel", "(F)V");
-    g_bindings.send_player_damage = env->GetStaticMethodID(
-        g_bindings.game_client, "sendPlayerDamage",
-        "(Lzombie/characters/IsoPlayer;)V");
 
     g_bindings.ready = !ClearException(env) &&
-        g_bindings.client_flag != nullptr && g_bindings.get_player != nullptr &&
         g_bindings.get_body_damage != nullptr && g_bindings.get_body_parts != nullptr &&
         g_bindings.list_size != nullptr && g_bindings.list_get != nullptr &&
         g_bindings.body_is_infected != nullptr &&
@@ -177,8 +162,7 @@ bool Initialize(JNIEnv* env) {
         g_bindings.part_set_fake_infected != nullptr &&
         g_bindings.part_is_infected_wound != nullptr &&
         g_bindings.part_get_wound_infection_level != nullptr &&
-        g_bindings.part_set_wound_infection_level != nullptr &&
-        g_bindings.send_player_damage != nullptr;
+        g_bindings.part_set_wound_infection_level != nullptr;
     return g_bindings.ready;
 }
 
@@ -208,18 +192,12 @@ const PlayerEffectEntry* FindStat(const PlayerEffectStatus& effects,
 bool ProtectStat(const char* id, bool requested) {
     if (!requested) return false;
     const PlayerEffectEntry* entry = FindStat(GetPlayerEffectStatus(), id);
-    if (entry == nullptr || entry->maximum <= entry->minimum) return false;
+    if (!entry || !entry->editable || entry->maximum <= entry->minimum) return false;
     const float trigger = entry->minimum +
         (entry->maximum - entry->minimum) * 0.10f;
     const float reset = entry->minimum +
         (entry->maximum - entry->minimum) * 0.01f;
     if (entry->value < trigger) return false;
-    // Thirst has a narrower vanilla Drink route that does not depend on
-    // CanModifyBodyStats or the broader stats packet permission. Prefer it even
-    // when the general fallback packet is available.
-    if (std::string(id) == "thirst" && CanSetServerCharacterStat(entry->id)) {
-        return SetServerCharacterStat(entry->id, reset);
-    }
     return SetPlayerCharacterStat(entry->id, reset);
 }
 
@@ -276,71 +254,55 @@ bool ClearInfection(JNIEnv* env, jobject player) {
     return changed && !failed;
 }
 
-void SyncPlayerState(JNIEnv* env, jobject player) {
-    if (!g_status.multiplayer ||
-        std::chrono::steady_clock::now() - g_last_body_sync <
-            std::chrono::milliseconds(100)) {
-        return;
-    }
-    env->CallStaticVoidMethod(
-        g_bindings.game_client, g_bindings.send_player_damage, player);
-    if (!ClearException(env)) {
-        ++g_status.server_sync_count;
-        g_last_body_sync = std::chrono::steady_clock::now();
-    }
+// Configuration may be loaded before the first condition update.
+bool CanEnableProtection() {
+    JNIEnv* env = GetCurrentJniEnvironment();
+    jobject player = AcquireSinglePlayerForWrite(env, g_status.message);
+    if (!player) return false;
+    env->DeleteLocalRef(player);
+    return true;
+}
+
+void SetAvailability(bool available) {
+    g_status.fatigue_available = available;
+    g_status.panic_available = available;
+    g_status.hunger_available = available;
+    g_status.thirst_available = available;
+    g_status.negative_moodles_available = available;
+    g_status.infection_immunity_available = available;
+    g_status.fatigue_enabled = available && g_fatigue_requested;
+    g_status.panic_enabled = available && g_panic_requested;
+    g_status.hunger_enabled = available && g_hunger_requested;
+    g_status.thirst_enabled = available && g_thirst_requested;
+    g_status.negative_moodles_enabled = available && g_negative_moodles_requested;
+    g_status.infection_immunity_enabled = available && g_infection_requested;
 }
 
 }  // namespace
 
 void UpdatePlayerConditionBridge() {
-    g_status.fatigue_enabled = g_fatigue_requested;
-    g_status.panic_enabled = g_panic_requested;
-    g_status.hunger_enabled = g_hunger_requested;
-    g_status.thirst_enabled = g_thirst_requested;
-    g_status.negative_moodles_enabled = g_negative_moodles_requested;
-    g_status.infection_immunity_enabled = g_infection_requested;
-
+    SetAvailability(false);
+    g_status.player_ready = false;
     JNIEnv* env = GetCurrentJniEnvironment();
-    if (env == nullptr || !Initialize(env)) {
-        g_status.initialized = false;
-        g_status.player_ready = false;
+    g_status.initialized = false;
+    jobject player = AcquireSinglePlayerForWrite(env, g_status.message);
+    if (!player) return;
+
+    g_status.initialized = Initialize(env);
+    if (!g_status.initialized) {
         g_status.message = "玩家状态保护桥接尚未初始化";
+        env->DeleteLocalRef(player);
         return;
     }
-    g_status.initialized = true;
-    g_status.multiplayer = env->GetStaticBooleanField(
-        g_bindings.game_client, g_bindings.client_flag) == JNI_TRUE;
-    if (ClearException(env)) g_status.multiplayer = false;
-
-    jobject player = env->CallStaticObjectMethod(
-        g_bindings.iso_player, g_bindings.get_player);
-    if (player == nullptr || ClearException(env)) {
-        if (player != nullptr) env->DeleteLocalRef(player);
-        g_status.player_ready = false;
-        g_status.message = "等待进入存档并创建玩家";
+    const auto& effects = GetPlayerEffectStatus();
+    if (!effects.initialized || !effects.player_ready ||
+        effects.session_mode != PlayerEffectSessionMode::Local) {
+        g_status.message = "等待单机角色属性就绪";
+        env->DeleteLocalRef(player);
         return;
     }
     g_status.player_ready = true;
-    g_status.server_stat_sync_available =
-        GetPlayerEffectStatus().server_stat_sync_available;
-    const bool local = !g_status.multiplayer;
-    g_status.fatigue_available = local || g_status.server_stat_sync_available;
-    g_status.panic_available = local || g_status.server_stat_sync_available;
-    g_status.hunger_available = local || g_status.server_stat_sync_available;
-    g_status.thirst_available = local ||
-        g_status.server_stat_sync_available || CanSetServerCharacterStat("thirst");
-    g_status.negative_moodles_available =
-        local || g_status.server_stat_sync_available;
-    g_status.infection_immunity_available = true;
-    g_status.fatigue_enabled =
-        g_fatigue_requested && g_status.fatigue_available;
-    g_status.panic_enabled = g_panic_requested && g_status.panic_available;
-    g_status.hunger_enabled = g_hunger_requested && g_status.hunger_available;
-    g_status.thirst_enabled = g_thirst_requested && g_status.thirst_available;
-    g_status.negative_moodles_enabled =
-        g_negative_moodles_requested && g_status.negative_moodles_available;
-    g_status.infection_immunity_enabled =
-        g_infection_requested && g_status.infection_immunity_available;
+    SetAvailability(true);
 
     const auto protect = [](const char* id, bool requested) {
         if (ProtectStat(id, requested)) {
@@ -354,15 +316,16 @@ void UpdatePlayerConditionBridge() {
     if (g_status.negative_moodles_enabled) {
         for (const char* id : kNegativeMoodleStats) protect(id, true);
     }
-    bool body_changed = false;
     if (g_status.infection_immunity_enabled) {
         protect("zombieinfection", true);
         protect("zombiefever", true);
-        body_changed = ClearInfection(env, player);
-        if (body_changed) ++g_status.body_restore_count;
+        if (IsCurrentSinglePlayer(env, player) && ClearInfection(env, player)) {
+            ++g_status.body_restore_count;
+        }
     }
-    if (body_changed) SyncPlayerState(env, player);
-    g_status.message = g_status.infection_immunity_enabled ||
+    g_status.message = g_status.fatigue_enabled || g_status.panic_enabled ||
+            g_status.hunger_enabled || g_status.thirst_enabled ||
+            g_status.infection_immunity_enabled ||
             g_status.negative_moodles_enabled
         ? "玩家状态保护运行中"
         : "玩家状态保护待命";
@@ -373,14 +336,24 @@ const PlayerConditionStatus& GetPlayerConditionStatus() {
     return g_status;
 }
 
-void SetFatigueProtectionEnabled(bool enabled) { g_fatigue_requested = enabled; }
-void SetPanicProtectionEnabled(bool enabled) { g_panic_requested = enabled; }
-void SetHungerProtectionEnabled(bool enabled) { g_hunger_requested = enabled; }
-void SetThirstProtectionEnabled(bool enabled) { g_thirst_requested = enabled; }
-void SetNegativeMoodlesProtectionEnabled(bool enabled) {
-    g_negative_moodles_requested = enabled;
+void SetFatigueProtectionEnabled(bool enabled) {
+    g_fatigue_requested = enabled && CanEnableProtection();
 }
-void SetInfectionImmunityEnabled(bool enabled) { g_infection_requested = enabled; }
+void SetPanicProtectionEnabled(bool enabled) {
+    g_panic_requested = enabled && CanEnableProtection();
+}
+void SetHungerProtectionEnabled(bool enabled) {
+    g_hunger_requested = enabled && CanEnableProtection();
+}
+void SetThirstProtectionEnabled(bool enabled) {
+    g_thirst_requested = enabled && CanEnableProtection();
+}
+void SetNegativeMoodlesProtectionEnabled(bool enabled) {
+    g_negative_moodles_requested = enabled && CanEnableProtection();
+}
+void SetInfectionImmunityEnabled(bool enabled) {
+    g_infection_requested = enabled && CanEnableProtection();
+}
 
 bool IsFatigueProtectionRequested() { return g_fatigue_requested; }
 bool IsPanicProtectionRequested() { return g_panic_requested; }

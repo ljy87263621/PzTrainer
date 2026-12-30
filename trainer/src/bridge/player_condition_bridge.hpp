@@ -8,8 +8,6 @@ namespace pztrainer::bridge {
 struct PlayerConditionStatus {
     bool initialized = false;
     bool player_ready = false;
-    bool multiplayer = false;
-    bool server_stat_sync_available = false;
     bool fatigue_available = false;
     bool panic_available = false;
     bool hunger_available = false;
@@ -24,7 +22,6 @@ struct PlayerConditionStatus {
     bool infection_immunity_enabled = false;
     std::uint64_t stat_restore_count = 0;
     std::uint64_t body_restore_count = 0;
-    std::uint64_t server_sync_count = 0;
     std::string message = "玩家状态保护桥接尚未初始化";
 };
 

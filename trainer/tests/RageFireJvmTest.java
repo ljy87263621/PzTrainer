@@ -116,8 +116,6 @@ public class RageFireJvmTest {
         check(RageFireOverrides.bodyPart(4, other, victim) == 4, "Another player's hit part was modified");
         Object otherVictim = allocate.invoke(unsafe, zombieType);
         check(RageFireOverrides.bodyPart(4, player, otherVictim) == 4, "An unselected victim's hit part was modified");
-        Class<?> randomType = Class.forName("zombie.core.random.RandStandard");
-        randomType.getMethod("init").invoke(randomType.getField("INSTANCE").get(null));
         Class<?> variableType = Class.forName("zombie.core.skinnedmodel.advancedanimation.AnimationVariableSource");
         field(player, characterType, "gameVariables", variableType.getConstructor().newInstance());
         field(other, characterType, "gameVariables", variableType.getConstructor().newInstance());

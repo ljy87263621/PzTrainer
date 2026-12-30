@@ -116,7 +116,10 @@ void DrawLoadedCorpseCard() {
     const bool safe = settings::IsSafeModeEnabled();
     const std::string reason = bridge::ExtensionDisabledReason("pienz_corpses_loaded");
     const bool ready = bridge::ExtensionBridgeReady() && reason.empty() && !safe;
+    if (!ready) confirmed = false;
+    ImGui::BeginDisabled(!ready);
     components::CompactToggleRow("确认删除所有已加载区块的僵尸尸体", &confirmed);
+    ImGui::EndDisabled();
     ImGui::BeginDisabled(!ready || !confirmed);
     if (controls::ActionButton("执行 PienZ 清理")) {
         bridge::QueuePienzLoadedCorpseCleanup();
@@ -128,73 +131,9 @@ void DrawLoadedCorpseCard() {
     } else if (!reason.empty()) {
         controls::Hint(reason.c_str());
     } else {
-        controls::Hint("只扫描当前已加载区块的所有楼层，不加载新区块；联机删除结果以服务器同步为准。执行前会重新校验对象身份。 ");
+        controls::Hint("只清理当前存档已加载区块内的僵尸尸体。执行前会重新校验对象身份。");
     }
     controls::Hint(bridge::GetExtensionStatus().c_str());
-    components::EndCard();
-}
-
-void DrawZombieCard() {
-    static bool enabled = false;
-    static bool instantKill = false;
-    static int range = 30;
-    cards::BeginSection("PienZZombie", "僵尸状态");
-    const bool safe = settings::IsSafeModeEnabled();
-    const std::string reason = bridge::ExtensionDisabledReason("pienz_zombie_useless");
-    const bool ready = bridge::ExtensionBridgeReady() && reason.empty() && !safe;
-    components::CompactToggleRow("停用已加载僵尸 AI", &enabled);
-    components::CompactToggleRow("同时提交即时击杀请求", &instantKill);
-    controls::IntegerRow("范围（格）", &range, 1, 30);
-    ImGui::BeginDisabled(!ready);
-    if (controls::ActionButton(enabled ? "提交僵尸停用" : "恢复僵尸 AI")) {
-        const std::string payload = std::string(enabled ? "on" : "off")
-            + (instantKill ? ":kill:" : ":range:") + std::to_string(range);
-        bridge::QueueExtensionCommand("pienz_zombie_useless", payload, range);
-    }
-    ImGui::EndDisabled();
-    if (safe) controls::Hint("安全模式已开启：PienZ 僵尸状态写入已禁用。");
-    else if (!reason.empty()) controls::Hint(reason.c_str());
-    else controls::Hint("该链路只处理本机拥有的联机僵尸，并通过 ZombieSimulationReliable 发送状态；关闭后会恢复记录状态。");
-    components::EndCard();
-}
-
-void DrawTeleportCard() {
-    static int x = 0, y = 0, z = 0, speed = 12;
-    cards::BeginSection("PienZTeleport", "格子传送");
-    const bool safe = settings::IsSafeModeEnabled();
-    const std::string reason = bridge::ExtensionDisabledReason("pienz_teleport");
-    const bool ready = bridge::ExtensionBridgeReady() && reason.empty() && !safe;
-    controls::IntegerRow("X", &x, -16777216, 16777216);
-    controls::IntegerRow("Y", &y, -16777216, 16777216);
-    controls::IntegerRow("Z", &z, -32, 31);
-    controls::IntegerRow("速度", &speed, 8, 19);
-    ImGui::BeginDisabled(!ready);
-    if (controls::ActionButton("执行 PienZ 格子传送")) {
-        bridge::QueueExtensionCommand("pienz_teleport",
-            std::to_string(x) + "," + std::to_string(y) + "," + std::to_string(z) + "," + std::to_string(speed));
-    }
-    ImGui::EndDisabled();
-    if (safe) controls::Hint("安全模式已开启：PienZ 格子传送已禁用。");
-    else if (!reason.empty()) controls::Hint(reason.c_str());
-    else controls::Hint("需要连接服务器前已进入可操作角色；路线只使用已加载格子，执行中会检查移动、动作和服务器反馈。");
-    components::EndCard();
-}
-
-void DrawNoClipCard() {
-    static bool enabled = false;
-    cards::BeginSection("PienZNoClip", "穿墙状态");
-    const bool safe = settings::IsSafeModeEnabled();
-    const std::string reason = bridge::ExtensionDisabledReason("pienz_noclip");
-    const bool ready = bridge::ExtensionBridgeReady() && reason.empty() && !safe;
-    components::CompactToggleRow("开启 PienZ 穿墙状态", &enabled);
-    ImGui::BeginDisabled(!ready);
-    if (controls::ActionButton(enabled ? "提交穿墙开启" : "提交穿墙关闭")) {
-        bridge::QueueExtensionCommand("pienz_noclip", enabled ? "on" : "off");
-    }
-    ImGui::EndDisabled();
-    if (safe) controls::Hint("安全模式已开启：PienZ 穿墙状态已禁用。");
-    else if (!reason.empty()) controls::Hint(reason.c_str());
-    else controls::Hint("PienZ 会发送状态包并在断线或关闭时恢复本地 NoClip；服务器可以拒绝或覆盖该状态。");
     components::EndCard();
 }
 
@@ -207,42 +146,18 @@ void DrawVehicleTargetCard() {
         bridge::QueueExtensionCommand("pienz_vehicle_select");
     }
     ImGui::EndDisabled();
-    ImGui::BeginDisabled(!ready || settings::IsSafeModeEnabled());
+    const std::string key_reason = bridge::ExtensionDisabledReason("pienz_vehicle_key");
+    ImGui::BeginDisabled(!ready || !key_reason.empty());
     if (controls::ActionButton("生成目标车辆钥匙")) {
         bridge::QueueExtensionCommand("pienz_vehicle_key");
     }
     ImGui::EndDisabled();
     if (!reason.empty()) controls::Hint(reason.c_str());
-    else controls::Hint("锁定后，维修、加油、启动和 PienZ 车辆任务会复用同一个车辆身份；车辆消失、换角色或断线时自动清除。");
-    controls::Hint("车辆钥匙：单机调用原生 createVehicleKey()；联机通过 PienZ VehicleKeySpawn 的尸体中转、ItemTransaction 和服务器确认链路执行。安全模式开启时禁用。");
-    controls::Hint(bridge::GetExtensionStatus().c_str());
-    components::EndCard();
-}
-
-void DrawVehicleTaskCard() {
-    static bool confirmed = false;
-    cards::BeginSection("PienZVehicleTasks", "车辆任务状态机");
-    const bool safe = settings::IsSafeModeEnabled();
-    const std::string repairReason = bridge::ExtensionDisabledReason("pienz_vehicle_repair");
-    const std::string removeReason = bridge::ExtensionDisabledReason("pienz_vehicle_remove");
-    const bool repairReady = bridge::ExtensionBridgeReady() && repairReason.empty() && !safe;
-    const bool removeReady = bridge::ExtensionBridgeReady() && removeReason.empty() && !safe;
-    ImGui::BeginDisabled(!repairReady);
-    if (controls::ActionButton("提交 PienZ 车辆维修任务")) {
-        bridge::QueueExtensionCommand("pienz_vehicle_repair");
+    else {
+        controls::Hint("维修、加油和启动会使用锁定的目标。车辆消失、换角色或断线后会自动取消锁定。");
+        if (!key_reason.empty()) controls::Hint(key_reason.c_str());
+        else controls::Hint("在当前背包中生成与目标车辆匹配的钥匙。");
     }
-    ImGui::EndDisabled();
-    components::CompactToggleRow("确认移除当前锁定车辆", &confirmed);
-    ImGui::BeginDisabled(!removeReady || !confirmed);
-    if (controls::ActionButton("提交 PienZ 车辆移除任务")) {
-        bridge::QueueExtensionCommand("pienz_vehicle_remove");
-        confirmed = false;
-    }
-    ImGui::EndDisabled();
-    if (safe) controls::Hint("安全模式已开启：PienZ 车辆维修和移除任务已禁用。");
-    else if (!repairReason.empty()) controls::Hint(repairReason.c_str());
-    else if (!removeReason.empty()) controls::Hint(removeReason.c_str());
-    else controls::Hint("维修和移除都需要联机角色；维修复用 PienZ 分步事务状态机，移除复用 ISRemoveBurntVehicle 动作入口，服务器可拒绝或覆盖结果。");
     controls::Hint(bridge::GetExtensionStatus().c_str());
     components::EndCard();
 }
@@ -261,83 +176,7 @@ void DrawFluidCard() {
     ImGui::EndDisabled();
     if (safe) controls::Hint("安全模式已开启：PienZ 液体写入已禁用。");
     else if (!reason.empty()) controls::Hint(reason.c_str());
-    else controls::Hint("使用当前游戏 Fluid 注册表名称，例如 Water、TaintedWater、Bleach；只处理当前角色背包及嵌套容器，联机同步以服务器结果为准。");
-    components::EndCard();
-}
-
-void DrawInventoryFeatureCard() {
-    static bool clothesEnabled = false;
-    static bool ammoEnabled = false;
-    cards::BeginSection("PienZInventoryFeatures", "穿戴与弹药同步");
-    const bool safe = settings::IsSafeModeEnabled();
-    const std::string clothesReason = bridge::ExtensionDisabledReason("pienz_equipped_clothes");
-    const std::string ammoReason = bridge::ExtensionDisabledReason("pienz_unlimited_ammo");
-    const bool clothesReady = bridge::ExtensionBridgeReady() && clothesReason.empty() && !safe;
-    const bool ammoReady = bridge::ExtensionBridgeReady() && ammoReason.empty() && !safe;
-    components::CompactToggleRow("启用 PienZ 穿戴衣物修复与视觉同步", &clothesEnabled);
-    ImGui::BeginDisabled(!clothesReady);
-    if (controls::ActionButton(clothesEnabled ? "提交穿戴衣物修复开启" : "提交穿戴衣物修复关闭")) {
-        bridge::QueueExtensionCommand("pienz_equipped_clothes", clothesEnabled ? "on" : "off");
-    }
-    ImGui::EndDisabled();
-    components::CompactToggleRow("启用 PienZ 无限弹药直接装填链路", &ammoEnabled);
-    ImGui::BeginDisabled(!ammoReady);
-    if (controls::ActionButton(ammoEnabled ? "提交无限弹药开启" : "提交无限弹药关闭")) {
-        bridge::QueueExtensionCommand("pienz_unlimited_ammo", ammoEnabled ? "on" : "off");
-    }
-    ImGui::EndDisabled();
-    if (safe) {
-        controls::Hint("安全模式已开启：PienZ 穿戴衣物和无限弹药写入已禁用。");
-    } else if (!clothesReason.empty()) {
-        controls::Hint(clothesReason.c_str());
-    } else if (!ammoReason.empty()) {
-        controls::Hint(ammoReason.c_str());
-    } else {
-        controls::Hint("两项链路都需要联机角色；穿戴修复使用 SyncVisuals，弹药链路复用游戏换弹动作并同步武器字段。服务器可以拒绝或覆盖结果。");
-    }
-    controls::Hint(bridge::GetExtensionStatus().c_str());
-    components::EndCard();
-}
-
-void DrawNeedsCard() {
-    static bool enabled = false;
-    cards::BeginSection("PienZNeeds", "需求调度");
-    const bool safe = settings::IsSafeModeEnabled();
-    const std::string reason = bridge::ExtensionDisabledReason("pienz_player_needs");
-    const bool ready = bridge::ExtensionBridgeReady() && reason.empty() && !safe;
-    components::CompactToggleRow("启用 PienZ 饥渴、压力、无聊和清洁调度", &enabled);
-    ImGui::BeginDisabled(!ready);
-    if (controls::ActionButton(enabled ? "提交需求调度开启" : "提交需求调度关闭")) {
-        bridge::QueueExtensionCommand("pienz_player_needs", enabled ? "on" : "off");
-    }
-    ImGui::EndDisabled();
-    if (safe) controls::Hint("安全模式已开启：PienZ 需求调度已禁用。");
-    else if (!reason.empty()) controls::Hint(reason.c_str());
-    else controls::Hint("该功能需要联机角色已就绪；动作由游戏现有 Lua/Java 入口构造，服务器仍可拒绝或覆盖结果。关闭后会清理待执行动作。");
-    controls::Hint(bridge::GetExtensionStatus().c_str());
-    components::EndCard();
-}
-
-void DrawItemSpawnCard() {
-    static char itemType[128] = "Base.Plank";
-    static int amount = 1;
-    static bool confirmed = false;
-    cards::BeginSection("PienZItemSpawn", "物品生成任务");
-    const bool safe = settings::IsSafeModeEnabled();
-    const std::string reason = bridge::ExtensionDisabledReason("pienz_item_spawn");
-    const bool ready = bridge::ExtensionBridgeReady() && reason.empty() && !safe;
-    controls::TextField("物品全类型", itemType, sizeof(itemType), "Base.Plank");
-    controls::IntegerRow("数量", &amount, 1, 100);
-    components::CompactToggleRow("确认提交物品生成任务", &confirmed);
-    ImGui::BeginDisabled(!ready || !confirmed);
-    if (controls::ActionButton("提交 PienZ 物品生成")) {
-        bridge::QueueExtensionCommand("pienz_item_spawn", std::string(itemType) + "," + std::to_string(amount));
-        confirmed = false;
-    }
-    ImGui::EndDisabled();
-    if (safe) controls::Hint("安全模式已开启：PienZ 物品生成已禁用。");
-    else if (!reason.empty()) controls::Hint(reason.c_str());
-    else controls::Hint("使用游戏物品全类型，例如 Base.Plank；任务复用 ISTakeBricks 和现有 Lua/Java 动作入口，任务结果会检查背包新增物品；客户端读回与服务器确认分别显示。");
+    else controls::Hint("可输入 Water、TaintedWater、Bleach 等游戏液体名。只处理本人背包及子容器，联机需要物品编辑权限。");
     components::EndCard();
 }
 
@@ -356,116 +195,6 @@ void DrawInstantActionsCard() {
     if (safe) controls::Hint("安全模式已开启：PienZ 即时动作挂钩已禁用。");
     else if (!reason.empty()) controls::Hint(reason.c_str());
     else controls::Hint("挂钩复用游戏现有 ISBaseTimedAction.begin 入口，覆盖 PienZ 恢复证据中的定时动作集合；关闭或断线时恢复原函数。");
-    components::EndCard();
-}
-
-void DrawInstantTransfersCard() {
-    static bool enabled = false;
-    cards::BeginSection("PienZInstantTransfers", "即时物品转移");
-    const bool safe = settings::IsSafeModeEnabled();
-    const std::string reason = bridge::ExtensionDisabledReason("pienz_instant_transfers");
-    const bool ready = bridge::ExtensionBridgeReady() && reason.empty() && !safe;
-    components::CompactToggleRow("启用 PienZ 即时物品事务链", &enabled);
-    ImGui::BeginDisabled(!ready);
-    if (controls::ActionButton(enabled ? "提交即时物品转移开启" : "提交即时物品转移关闭")) {
-        bridge::QueueExtensionCommand("pienz_instant_transfers", enabled ? "on" : "off");
-    }
-    ImGui::EndDisabled();
-    if (safe) controls::Hint("安全模式已开启：PienZ 即时物品转移已禁用。");
-    else if (!reason.empty()) controls::Hint(reason.c_str());
-    else controls::Hint("需要联机角色；该链路复用游戏 createItemTransaction 入口和 PienZ 事务包，服务器拒绝、断线或角色变化时会恢复原入口并清理临时物品。");
-    controls::Hint(bridge::GetExtensionStatus().c_str());
-    components::EndCard();
-}
-
-void DrawContainerJobCard() {
-    static bool reroll = false;
-    static int radius = 8;
-    static bool confirmed = false;
-    cards::BeginSection("PienZContainerJob", "容器任务");
-    const bool safe = settings::IsSafeModeEnabled();
-    const std::string reason = bridge::ExtensionDisabledReason("pienz_container_job");
-    const bool ready = bridge::ExtensionBridgeReady() && reason.empty() && !safe;
-    components::CompactToggleRow("清空后请求服务器重刷容器", &reroll);
-    controls::IntegerRow("半径（格）", &radius, 1, 15);
-    components::CompactToggleRow("确认提交容器任务", &confirmed);
-    ImGui::BeginDisabled(!ready || !confirmed);
-    if (controls::ActionButton("提交 PienZ 容器任务")) {
-        bridge::QueueExtensionCommand("pienz_container_job",
-            std::string(reroll ? "reroll," : "clear,") + std::to_string(radius));
-        confirmed = false;
-    }
-    ImGui::EndDisabled();
-    if (safe) controls::Hint("安全模式已开启：PienZ 容器任务已禁用。");
-    else if (!reason.empty()) controls::Hint(reason.c_str());
-    else controls::Hint("任务只扫描角色附近已加载容器，按 PienZ 限流规则分批发送 RemoveInventoryItem/RequestItems 包；联机结果以服务器状态为准。");
-    components::EndCard();
-}
-
-void DrawFishingCard() {
-    static char fishType[128] = "Base.Bass";
-    static int lure = 0;
-    static int size = 50;
-    static bool confirmed = false;
-    static int selectedFish = -1;
-    const char* lures[] = {"Cricket", "BaitFish", "Worm", "Crayfish", "Dough", "JigLure"};
-    cards::BeginSection("PienZFishing", "钓鱼任务");
-    const bool safe = settings::IsSafeModeEnabled();
-    const std::string reason = bridge::ExtensionDisabledReason("pienz_fishing");
-    const std::string catalogReason = bridge::ExtensionDisabledReason("pienz_fishing_catalog");
-    const bool ready = bridge::ExtensionBridgeReady() && reason.empty() && !safe;
-    const bool catalogReady = bridge::ExtensionBridgeReady() && catalogReason.empty() && !safe;
-    ImGui::BeginDisabled(!catalogReady);
-    if (controls::ActionButton("刷新鱼种目录")) bridge::QueueExtensionCommand("pienz_fishing_catalog");
-    ImGui::EndDisabled();
-    const auto& fishCatalog = bridge::GetPienzFishCatalog();
-    const std::string fishPreview = selectedFish >= 0 &&
-            selectedFish < static_cast<int>(fishCatalog.size())
-        ? fishCatalog[static_cast<std::size_t>(selectedFish)].label + "  [" +
-            fishCatalog[static_cast<std::size_t>(selectedFish)].full_type + "]"
-        : "选择鱼种";
-    ImGui::SetNextItemWidth(-1.0f);
-    if (!fishCatalog.empty() && BeginAnimatedCombo(
-            "##PienZFishCatalog", fishPreview.c_str(), 220.0f)) {
-        for (std::size_t index = 0; index < fishCatalog.size(); ++index) {
-            const auto& entry = fishCatalog[index];
-            const std::string label = entry.label + "  [" + entry.full_type + "]##" + std::to_string(index);
-            ImGui::PushID(static_cast<int>(index));
-            if (controls::ChoiceRow(label.c_str())) {
-                selectedFish = static_cast<int>(index);
-                std::snprintf(fishType, sizeof(fishType), "%s", entry.full_type.c_str());
-                CloseAnimatedDropdown();
-            }
-            ImGui::PopID();
-        }
-        EndAnimatedDropdown();
-    } else if (fishCatalog.empty()) {
-        controls::Hint("鱼种目录为空：先进入联机角色并执行“刷新鱼种目录”。");
-    }
-    controls::TextField("鱼种全类型", fishType, sizeof(fishType), "Base.Bass");
-    lure = std::clamp(lure, 0, IM_ARRAYSIZE(lures) - 1);
-    ImGui::SetNextItemWidth(220.0f);
-    if (BeginAnimatedCombo("##PienZFishingLure", lures[lure], 180.0f)) {
-        for (int index = 0; index < IM_ARRAYSIZE(lures); ++index) {
-            if (controls::ChoiceRow(lures[index])) {
-                lure = index;
-                CloseAnimatedDropdown();
-            }
-        }
-        EndAnimatedDropdown();
-    }
-    controls::IntegerRow("目标尺寸", &size, 0, 100);
-    components::CompactToggleRow("确认提交钓鱼任务", &confirmed);
-    ImGui::BeginDisabled(!ready || !confirmed);
-    if (controls::ActionButton("提交 PienZ 钓鱼任务")) {
-        bridge::QueueExtensionCommand("pienz_fishing",
-            std::string(fishType) + "," + std::to_string(lure) + "," + std::to_string(size));
-        confirmed = false;
-    }
-    ImGui::EndDisabled();
-    if (safe) controls::Hint("安全模式已开启：PienZ 钓鱼任务已禁用。");
-    else if (!reason.empty()) controls::Hint(reason.c_str());
-    else controls::Hint("需要联机角色、可用钓鱼竿和当前水域；鱼种目录来自游戏 Fishing.fishes 脚本，任务持续等待服务器钓鱼回包。");
     components::EndCard();
 }
 
@@ -490,14 +219,10 @@ void DrawBuildPreviewCard() {
     static int kind = 1;
     static int orientation = 0;
     static int x = 0, y = 0, z = 0;
-    static char label[128] = "";
-    static char definition[128] = "";
-    static char source[128] = "";
     static char sprites[1024] = "";
     static char catalogQuery[128] = "";
     static int selectedCatalog = -1;
-    static bool confirmed = false;
-    cards::BeginSection("PienZBuildPreview", "建造预览与占地检查");
+    cards::BeginSection("PienZBuildPreview", "建造瓦片预览");
     const bool safe = settings::IsSafeModeEnabled();
     const std::string reason = bridge::ExtensionDisabledReason("pienz_build_preview");
     const bool ready = bridge::ExtensionBridgeReady() && reason.empty() && !safe;
@@ -526,9 +251,6 @@ void DrawBuildPreviewCard() {
             if (controls::ChoiceRow(displayLabel.c_str())) {
                 selectedCatalog = static_cast<int>(index);
                 kind = std::clamp(entry.build_kind, 1, 10);
-                std::snprintf(label, sizeof(label), "%s", entry.label.c_str());
-                std::snprintf(definition, sizeof(definition), "%s", entry.definition.c_str());
-                std::snprintf(source, sizeof(source), "%s", entry.source_mod.c_str());
                 std::string spriteText;
                 for (const auto& sprite : entry.sprites) {
                     if (!spriteText.empty()) spriteText += ',';
@@ -545,7 +267,7 @@ void DrawBuildPreviewCard() {
         controls::Hint("目录为空：先执行“刷新 PienZ 建造目录”。");
     }
     if (!catalog.empty()) {
-        controls::Hint(("已载入建造条目：" + std::to_string(catalog.size()) + "；选择条目后会自动填充 definition、来源模组和 Sprite。").c_str());
+        controls::Hint(("已载入建造条目：" + std::to_string(catalog.size()) + "；选择条目后会自动填充定义和瓦片。").c_str());
     }
     if (selectedCatalog >= 0 && selectedCatalog < static_cast<int>(catalog.size())) {
         const auto& entry = catalog[static_cast<std::size_t>(selectedCatalog)];
@@ -573,35 +295,20 @@ void DrawBuildPreviewCard() {
     controls::IntegerRow("X", &x, -16777216, 16777216);
     controls::IntegerRow("Y", &y, -16777216, 16777216);
     controls::IntegerRow("Z", &z, -32, 31);
-    controls::TextField("标签（kind 5/6/9）", label, sizeof(label));
-    controls::TextField("定义（kind 10 用 family:category:item）", definition, sizeof(definition));
-    controls::TextField("来源模组（原版留空）", source, sizeof(source));
     controls::TextField("瓦片 Sprite（逗号分隔）", sprites, sizeof(sprites));
     ImGui::BeginDisabled(!ready);
     if (controls::ActionButton("显示 PienZ 建造预览")) {
         bridge::QueueExtensionCommand("pienz_build_preview",
-            std::string("show|") + std::to_string(kind) + "|" + label + "|" + definition + "|"
+            std::string("show|") + std::to_string(kind) + "|"
                 + std::to_string(orientation) + "|" + std::to_string(x) + "|" + std::to_string(y) + "|"
                 + std::to_string(z) + "|" + sprites);
     }
     ImGui::SameLine();
     if (controls::ActionButton("清除预览")) bridge::QueueExtensionCommand("pienz_build_preview", "clear");
     ImGui::EndDisabled();
-    components::CompactToggleRow("确认发送 BuildAction 建造包", &confirmed);
-    ImGui::BeginDisabled(!ready || !confirmed);
-    if (controls::ActionButton("提交 PienZ 建造动作")) {
-        bridge::QueueExtensionCommand("pienz_build_action",
-            std::string("submit|") + std::to_string(kind) + "|" + label + "|" + definition + "|" + source + "|"
-                + std::to_string(orientation) + "|" + std::to_string(x) + "|" + std::to_string(y) + "|"
-                + std::to_string(z) + "|" + sprites);
-        confirmed = false;
-    }
-    ImGui::EndDisabled();
-    ImGui::SameLine();
-    if (controls::ActionButton("取消建造动作")) bridge::QueueExtensionCommand("pienz_build_action", "cancel");
     if (safe) controls::Hint("安全模式已开启：PienZ 建造预览及其 Lua 渲染回调已停止。");
     else if (!reason.empty()) controls::Hint(reason.c_str());
-    else controls::Hint("需要先连接服务器并进入可操作角色；预览只读取当前目录、检查占地和放置规则。确认后才会发送 BuildAction 包，kind 10 需要 BuildingCraft 服务器模组，方向旋转后请重新提交目标方向；服务器可拒绝或覆盖结果。");
+    else controls::Hint("在已加载的格子显示选中方向的瓦片。更改方向后请再次点击显示。实际建造请用游戏建造菜单。");
     controls::Hint(bridge::GetExtensionStatus().c_str());
     components::EndCard();
 }
@@ -813,7 +520,7 @@ void DrawEntitySnapshotCard() {
 
 void DrawMapGeometryCard() {
     static float x = 0.0f, y = 0.0f;
-    cards::BeginSection("PienZMapGeometry", "地图几何与玩家投影");
+    cards::BeginSection("PienZMapGeometry", "地图与坐标投影");
     const std::string reason = bridge::ExtensionDisabledReason("pienz_map_geometry");
     const bool ready = bridge::ExtensionBridgeReady() && reason.empty();
     ImGui::SetNextItemWidth(120.0f); ImGui::InputFloat("世界 X", &x);
@@ -838,24 +545,17 @@ void DrawContextMenuCard() {
     } else if (!bridge::ExtensionBridgeReady()) {
         controls::Hint("等待 Java bridge 和游戏 Lua 主线程就绪。");
     } else {
-        controls::Hint("进入存档后，世界和背包右键菜单会自动提供 PienZ 格子扫描、实体快照、玩家信息、车辆任务、目录刷新、地图几何、屏幕对象拾取、液体补充、穿戴衣物修复、无限弹药装填和需求调度入口；动作仍通过现有 ExtensionRuntime 命令队列执行。");
+        controls::Hint("存档内的世界和背包右键菜单按权限显示格子扫描、实体快照、车辆维修、建造目录、地图投影、对象拾取和补水操作。");
     }
-    controls::Hint("菜单适配器提供等价的项目动作表 available/invoke，并复用现有命令队列；原始 nativeAvailable/nativeBegin/nativeInvoke ABI 不直接调用。");
     controls::Hint(bridge::GetExtensionStatus().c_str());
     components::EndCard();
 }
 
 const char* TaskLabel(const std::string& kind) {
-    if (kind == "build") return "建造";
-    if (kind == "vehicle_repair") return "车辆维修";
-    if (kind == "vehicle_part") return "车辆部件";
-    if (kind == "vehicle_key") return "车辆钥匙";
-    if (kind == "container") return "容器任务";
-    if (kind == "container_batch") return "容器批次";
-    if (kind == "item_spawn") return "物品生成";
-    if (kind == "fishing") return "钓鱼";
-    if (kind == "needs") return "需求调度";
-    if (kind == "teleport") return "传送";
+    if (kind == "catalog") return "建造目录";
+    if (kind == "preview") return "瓦片预览";
+    if (kind == "context_menu") return "右键菜单";
+    if (kind == "instantactions") return "即时动作";
     if (kind == "object") return "对象高亮";
     return kind.c_str();
 }
@@ -913,7 +613,7 @@ enum class PienzPanel {
     Overview,
     Vehicles,
     Inventory,
-    FishingBuild,
+    Building,
     PlayersWorld,
     Integration,
 };
@@ -926,9 +626,9 @@ void PienzPanelGap() {
 
 void DrawPienzSummaryCard() {
     components::BeginCompactCard("PienZSummary", nullptr, ImVec2(0.0f, 0.0f));
-    ImGui::TextWrapped("PienZ DLL 恢复证据的原生增量整合。恢复 Java 类已随桥接 JAR 编译；新增动作由 C++/JNI/Java 调度，必要时复用游戏现有 Lua/Java 链路，不新增独立 PienZ Lua 加载器。");
-    ImGui::TextWrapped("当前纳入审计：21 个 Java 模块、65 个恢复类、232 个具名 JNI 槽位、2317 个原生函数候选；生产桥接已提供全部 21 个恢复模块，允许调用游戏现有 Lua/Java 链路，但不额外加载 PienZ Lua 脚本；当前已接入尸体清理、僵尸状态、格子传送、穿墙、车辆目标、单机/联机车辆钥匙事务、需求调度、车辆维修/移除、物品生成、即时动作、即时物品转移、容器任务、钓鱼任务、穿戴衣物修复、无限弹药直接装填、建造目录/游戏纹理缩略图/预览/动作、玩家信息快照、对象成员扫描、屏幕对象拾取与轮廓高亮、实体帧快照、液体补充和内嵌上下文菜单事件适配器。");
-    ImGui::TextWrapped("当前游戏接口与任务进度由 Java bridge 读取；原 DLL 只作为恢复证据，不直接链接。");
+    ImGui::TextWrapped("适用于 42.23.0。可在这里选择车辆、补充液体、预览建造瓦片，或查看已加载的世界对象。");
+    ImGui::TextWrapped("本机主持与独立服管理员按游戏权限开放操作。安全模式会暂停扩展操作和右键菜单。");
+    controls::Hint(bridge::GetExtensionStatus().c_str());
     components::EndCard();
 }
 
@@ -961,36 +661,16 @@ void DrawPienzPanelContent(PienzPanel panel, const bridge::FrameSnapshot& frame)
             DrawTaskResultsCard();
             PienzPanelGap();
             DrawLoadedCorpseCard();
-            PienzPanelGap();
-            DrawZombieCard();
-            PienzPanelGap();
-            DrawTeleportCard();
-            PienzPanelGap();
-            DrawNoClipCard();
             break;
         case PienzPanel::Vehicles:
             DrawVehicleTargetCard();
-            PienzPanelGap();
-            DrawVehicleTaskCard();
             break;
         case PienzPanel::Inventory:
             DrawFluidCard();
             PienzPanelGap();
-            DrawInventoryFeatureCard();
-            PienzPanelGap();
-            DrawNeedsCard();
-            PienzPanelGap();
-            DrawItemSpawnCard();
-            PienzPanelGap();
             DrawInstantActionsCard();
-            PienzPanelGap();
-            DrawInstantTransfersCard();
-            PienzPanelGap();
-            DrawContainerJobCard();
             break;
-        case PienzPanel::FishingBuild:
-            DrawFishingCard();
-            PienzPanelGap();
+        case PienzPanel::Building:
             DrawCatalogCard();
             PienzPanelGap();
             DrawBuildPreviewCard();
@@ -1030,12 +710,12 @@ void DrawPienzSubNavigation() {
     if (navigation::Item("车辆", navigation::Icon::Vehicle,
             g_pienz_panel == PienzPanel::Vehicles))
         g_pienz_panel = PienzPanel::Vehicles;
-    if (navigation::Item("物品与需求", navigation::Icon::Package,
+    if (navigation::Item("物品与动作", navigation::Icon::Package,
             g_pienz_panel == PienzPanel::Inventory))
         g_pienz_panel = PienzPanel::Inventory;
-    if (navigation::Item("钓鱼与建造", navigation::Icon::Farming,
-            g_pienz_panel == PienzPanel::FishingBuild))
-        g_pienz_panel = PienzPanel::FishingBuild;
+    if (navigation::Item("建造预览", navigation::Icon::Farming,
+            g_pienz_panel == PienzPanel::Building))
+        g_pienz_panel = PienzPanel::Building;
     if (navigation::Item("玩家与世界", navigation::Icon::User,
             g_pienz_panel == PienzPanel::PlayersWorld))
         g_pienz_panel = PienzPanel::PlayersWorld;

@@ -3,6 +3,7 @@ function M.new(host,engine,operations)
     local n={enabled={},nextAt={},epoch=engine.epoch,status='未启用'}
     function n:enable(kind,value)
         assert(kind=='hunger' or kind=='thirst','UNKNOWN_NEED')
+        if value and not host:permission('needs') then return false end
         if value and not host:needRouteAllowed(kind) then self.status='原有需求保护已启用或状态不可读，请先关闭对应保护';return false end
         self.enabled[kind]=value==true;self.nextAt[kind]=0
         return true

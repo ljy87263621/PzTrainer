@@ -3,9 +3,7 @@ package pztrainer.player;
 import java.lang.ref.WeakReference;
 import java.util.WeakHashMap;
 import zombie.Lua.LuaManager;
-import zombie.characters.Capability;
 import zombie.characters.IsoPlayer;
-import zombie.characters.Role;
 import zombie.inventory.ItemContainer;
 import zombie.iso.IsoWorld;
 import zombie.network.GameClient;
@@ -20,9 +18,8 @@ public final class ContainerCapacities {
     public static void markInitialized() { initialized=true; }
 
     public static final class Ticket {
-        private final WeakReference<Object> owner,environment,world,cell,connection;
+        private final WeakReference<Object> owner,environment,world,cell;
         private final WeakReference<IsoPlayer> player;
-        private final boolean online;
         private WeakReference<ItemContainer> container=new WeakReference<>(null);
         private WeakReference<Object> parent=new WeakReference<>(null),carrier=new WeakReference<>(null),square=new WeakReference<>(null);
         private long expires;
@@ -32,8 +29,7 @@ public final class ContainerCapacities {
         private Ticket(IsoPlayer p,Object o) {
             owner=new WeakReference<>(o);player=new WeakReference<>(p);
             environment=new WeakReference<>(LuaManager.env);world=new WeakReference<>(IsoWorld.instance);
-            cell=new WeakReference<>(IsoWorld.instance.getCell());connection=new WeakReference<>(GameClient.connection);
-            online=GameClient.client;
+            cell=new WeakReference<>(IsoWorld.instance.getCell());
         }
     }
 
@@ -48,16 +44,14 @@ public final class ContainerCapacities {
     }
 
     private static boolean available(IsoPlayer p) {
-        return !GameServer.server && p!=null && p==IsoPlayer.getInstance() && p.isLocalPlayer() && !p.isDead()
-            && (!GameClient.client || GameClient.instance!=null && GameClient.instance.connected && GameClient.connection!=null
-                && Role.hasCapability(p,Capability.EditItem));
+        return !GameServer.server && !GameClient.client && GameClient.connection == null
+            && p!=null && p==IsoPlayer.getInstance() && p.isLocalPlayer() && !p.isDead();
     }
     private static boolean valid(Ticket t) {
         return t!=null && !t.closed && t.owner.get()!=null && t.environment.get()!=null && t.environment.get()==LuaManager.env
             && t.world.get()!=null && t.world.get()==IsoWorld.instance && t.cell.get()!=null
             && IsoWorld.instance.getCell()==t.cell.get() && t.player.get()!=null
-            && t.player.get().getCell()==t.cell.get() && available(t.player.get())
-            && t.online==GameClient.client && t.connection.get()==GameClient.connection;
+            && t.player.get().getCell()==t.cell.get() && available(t.player.get());
     }
 
     public static synchronized boolean configure(Ticket t,ItemContainer container,double multiplier,int maximum) {

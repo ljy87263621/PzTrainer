@@ -2,7 +2,7 @@
 local M = {}
 local terminal = {SUCCEEDED=true, SUBMITTED_UNCONFIRMED=true, PARTIAL=true,
     CANCELLED=true, FAILED=true, TIMED_OUT=true}
-local identity = {"player","world","cell","connection","environment","ready","online"}
+local identity = {"player","world","cell","connection","environment","ready","online","mode"}
 function M.new(host)
     local e = {epoch=0,revision=0,nextId=0,closed=false,host=host}
     local function changed(a,b)

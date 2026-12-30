@@ -25,7 +25,6 @@ struct PlayerResourceStatus {
     int secondary_condition_max = 0;
     std::uint64_t endurance_restore_count = 0;
     std::uint64_t durability_restore_count = 0;
-    std::uint64_t server_sync_count = 0;
     std::string message = "等待玩家对象";
 };
 

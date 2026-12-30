@@ -4,6 +4,7 @@ import se.krka.kahlua.j2se.J2SEPlatform;
 import se.krka.kahlua.vm.JavaFunction;
 import se.krka.kahlua.vm.KahluaTable;
 import se.krka.kahlua.vm.LuaCallFrame;
+import pztrainer.extensions.GameSession;
 import zombie.core.raknet.VoiceManagerData;
 import zombie.network.GameClient;
 import zombie.network.GameServer;
@@ -26,6 +27,8 @@ public final class CompatibilityApi implements JavaFunction {
     private static Object capacity(String operation,Object argument) throws ReflectiveOperationException {
         // Native carry initialization appends the player-only JAR to the system loader.
         // Resolve lazily so loading Lua before that initialization remains recoverable.
+        if (!operation.equals("capacity_close") && GameSession.current() != GameSession.SOLO)
+            throw new IllegalStateException("容器容量仅在单机存档中可修改");
         ClassLoader loader=ClassLoader.getSystemClassLoader();
         Class<?> type=Class.forName("pztrainer.player.ContainerCapacities",true,loader);
         Class<?> ticket=Class.forName("pztrainer.player.ContainerCapacities$Ticket",true,loader);
@@ -47,13 +50,7 @@ public final class CompatibilityApi implements JavaFunction {
             case "clock" -> System.nanoTime() / 1_000_000.0;
             case "connection" -> GameClient.client && GameClient.instance!=null && GameClient.instance.connected ? GameClient.connection : null;
             case "players" -> players();
-            case "fish_link" -> FishingPacketAdapter.link((KahluaTable)argument);
-            case "fish_status" -> FishingPacketAdapter.status((FishingPacketAdapter.Ticket)argument);
-            case "fish_send" -> {
-                KahluaTable args=(KahluaTable)argument;
-                yield FishingPacketAdapter.send((FishingPacketAdapter.Ticket)args.rawget("ticket"),args);
-            }
-            case "fish_close" -> { FishingPacketAdapter.close((FishingPacketAdapter.Ticket)argument);yield true; }
+            case "session" -> GameSession.current().id;
             case "capacity_open", "capacity_set", "capacity_close" -> capacity(command,argument);
             default -> throw new IllegalArgumentException("Unknown compatibility operation");
         }); } catch (ReflectiveOperationException error) { throw new IllegalStateException("Compatibility API unavailable",error); }

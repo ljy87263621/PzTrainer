@@ -12,7 +12,7 @@
 #include "bridge/player_effect_bridge.hpp"
 #include "settings/localization.hpp"
 #include "settings/ui_preferences.hpp"
-#include "bridge/server_player_effect_bridge.hpp"
+#include "ui/controls/action_controls.hpp"
 #include "ui/components.hpp"
 
 namespace pztrainer::ui {
@@ -278,14 +278,11 @@ void DrawEditor(const bridge::PlayerEffectStatus& status,
     ImGui::PushStyleColor(ImGuiCol_Text, components::kMuted);
     ImGui::Text("%s  ·  %s", entry->id.c_str(), KindLabel(entry->kind));
     ImGui::PopStyleColor();
-    const bool multiplayer = status.session_mode ==
-        bridge::PlayerEffectSessionMode::MultiplayerClient;
-    const bool disabled = !entry->editable;
+    const bool disabled = !entry->editable || !status.player_ready ||
+        status.session_mode != bridge::PlayerEffectSessionMode::Local;
     ImGui::BeginDisabled(disabled);
     if (entry->kind == bridge::PlayerEffectKind::TimedMedication) {
-        const char* apply_label = multiplayer ? "服务器服药" : "应用";
-        const float apply_width = U(multiplayer ? 96.0f : 68.0f);
-        ImGui::BeginDisabled(multiplayer);
+        const float apply_width = U(68.0f);
         if (components::StepperRow("持续时间", &g_edit_duration,
                                    0.0f, 900.0f, 5.0f, "%.0f 秒")) {
             g_editor_dirty = true;
@@ -294,45 +291,19 @@ void DrawEditor(const bridge::PlayerEffectStatus& status,
                                    0.0f, 2.0f, 0.05f, "%.2f", false)) {
             g_editor_dirty = true;
         }
-        ImGui::EndDisabled();
         const float button_width = U(64.0f + 7.0f) + apply_width;
         const float button_x = std::max(
             0.0f, ImGui::GetContentRegionAvail().x - button_width);
         ImGui::SetCursorPosX(ImGui::GetCursorPosX() + button_x);
-        ImGui::BeginDisabled(multiplayer);
-        if (ImGui::Button(
-                settings::Translate("移除"), ImVec2(U(64.0f), U(30.0f)))) {
+        if (controls::ActionButton("移除", false, U(64.0f))) {
             bridge::SetTimedPlayerEffect(entry->id, 0.0f, 0.0f);
             g_edit_duration = 0.0f;
             g_editor_dirty = false;
         }
-        ImGui::EndDisabled();
-        if (multiplayer && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-            components::RoundedTooltip("普通玩家没有服务端移除现有药效的原版动作。");
-        }
         ImGui::SameLine(0.0f, U(7.0f));
-        ImGui::BeginDisabled(
-            multiplayer && bridge::IsServerTimedMedicationBusy());
-        if (ImGui::Button(
-                settings::Translate(apply_label),
-                 ImVec2(apply_width, U(30.0f)))) {
-            if (multiplayer) {
-                bridge::RequestServerTimedMedication(entry->id);
-            } else {
-                bridge::SetTimedPlayerEffect(
-                    entry->id, g_edit_duration, g_edit_strength);
-            }
+        if (controls::ActionButton("应用", false, apply_width)) {
+            bridge::SetTimedPlayerEffect(entry->id, g_edit_duration, g_edit_strength);
             g_editor_dirty = false;
-        }
-        ImGui::EndDisabled();
-        if (multiplayer && ImGui::IsItemHovered()) {
-            components::RoundedTooltip(
-                "使用服务端登记的原版药物并提交正常服药动作；时长和强度由游戏决定。"
-            );
-        } else if (multiplayer &&
-                   ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-            components::RoundedTooltip(
-                bridge::GetServerPlayerEffectStatus().c_str());
         }
     } else if (entry->kind == bridge::PlayerEffectKind::CharacterStat) {
         if (components::StepperRow("当前值", &g_edit_value,
@@ -340,64 +311,25 @@ void DrawEditor(const bridge::PlayerEffectStatus& status,
                                    "%.3f", false)) {
             g_editor_dirty = true;
         }
-        const bool ordinary_server_route = multiplayer &&
-            bridge::CanSetServerCharacterStat(entry->id);
-        const char* apply_label = ordinary_server_route
-            ? "服务器应用"
-            : multiplayer
-                ? (status.server_stat_sync_available ? "同步应用" : "本地应用")
-                : "应用";
-        const float apply_width = U(multiplayer ? 84.0f : 68.0f);
+        const float apply_width = U(68.0f);
         const float button_width = U(64.0f + 7.0f) + apply_width;
         const float button_x = std::max(
             0.0f, ImGui::GetContentRegionAvail().x - button_width);
         ImGui::SetCursorPosX(ImGui::GetCursorPosX() + button_x);
-        if (ImGui::Button(
-                settings::Translate("重置"), ImVec2(U(64.0f), U(30.0f)))) {
-            if (ordinary_server_route) {
-                bridge::ResetServerCharacterStat(
-                    entry->id, entry->default_value);
-            } else {
-                bridge::ResetPlayerCharacterStat(entry->id);
-            }
+        if (controls::ActionButton("重置", false, U(64.0f))) {
+            bridge::ResetPlayerCharacterStat(entry->id);
             g_edit_value = entry->default_value;
             g_editor_dirty = false;
         }
         ImGui::SameLine(0.0f, U(7.0f));
-        if (ImGui::Button(
-                settings::Translate(apply_label),
-                ImVec2(apply_width, U(30.0f)))) {
-            if (ordinary_server_route) {
-                bridge::SetServerCharacterStat(entry->id, g_edit_value);
-            } else {
-                bridge::SetPlayerCharacterStat(entry->id, g_edit_value);
-            }
+        if (controls::ActionButton("应用", false, apply_width)) {
+            bridge::SetPlayerCharacterStat(entry->id, g_edit_value);
             g_editor_dirty = false;
-        }
-        if (ordinary_server_route && ImGui::IsItemHovered()) {
-            components::RoundedTooltip(
-                "通过普通 Drink 包由服务端修改本人属性，不使用管理员指令。"
-            );
-        } else if (multiplayer &&
-                   status.server_stat_change_packet_available &&
-                   !status.server_stat_sync_via_capability &&
-                   ImGui::IsItemHovered()) {
-            components::RoundedTooltip(
-                settings::Translate(
-                    "当前角色没有 CanModifyBodyStats；使用原版 ChangePlayerStats 间接提交路径，服务器仍会最终校验，退出重进后以服务器状态为准。")
-            );
-        } else if (multiplayer && !status.server_stat_sync_available &&
-            ImGui::IsItemHovered()) {
-            components::RoundedTooltip(
-                "只修改当前客户端的实际属性；服务器可能覆盖，退出重进后不保证保留。");
         }
     }
     ImGui::EndDisabled();
     if (disabled && ImGui::IsWindowHovered()) {
-        const char* tooltip = entry->kind == bridge::PlayerEffectKind::TimedMedication
-            ? "当前会话不允许编辑药效。"
-            : "当前会话不允许编辑角色属性。";
-        components::RoundedTooltip(tooltip);
+        components::RoundedTooltip("需要单机存档中的可操作角色");
     }
     ImGui::EndChild();
     ImGui::PopStyleVar(2);

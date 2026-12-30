@@ -9,7 +9,6 @@ end
 local function number(v,lo,hi)
     v=tonumber(v);if not v or v~=v or v<lo or v>hi or v~=math.floor(v) then return nil end;return v
 end
-local function finite(v) return type(v)=='number' and v==v and math.abs(v)<1e12 end
 local function growthAction(action) return action=='mature' or action=='ripe' or action=='stage' end
 local function anchor()
     if not c.ready or not c.player or not c.cell then return nil end
@@ -18,11 +17,11 @@ local function anchor()
     return math.floor(x),math.floor(y),math.floor(z)
 end
 local function identity()
-    return {player=c.player,cell=c.cell,world=c.world,environment=c.environment,connection=c.connection,online=c.online,onlineID=c.onlineID}
+    return {player=c.player,cell=c.cell,world=c.world,environment=c.environment,connection=c.connection,online=c.online,onlineID=c.onlineID,canFarm=c.canFarm}
 end
 local function same(t)
     if not t then return false end
-    for _,k in ipairs({'player','cell','world','environment','connection','online','onlineID'}) do if t[k]~=c[k] then return false end end
+    for _,k in ipairs({'player','cell','world','environment','connection','online','onlineID','canFarm'}) do if t[k]~=c[k] then return false end end
     return true
 end
 local function system()
@@ -32,6 +31,8 @@ end
 local function reason(action)
     if action=='preview' or action=='cancel' then return '' end
     if not anchor() then return '等待已连接的存活角色和已加载地图' end
+    if c.online and c.canFarm~=true then return '需要主持或管理员身份及农业管理权限' end
+    if c.online and growthAction(action) then return '仅限单机，联机客户端没有原版作物生长接口' end
     local sys=system()
     if not sys then return '等待原版农业系统加载' end
     if action=='menu' then
@@ -41,13 +42,20 @@ local function reason(action)
     end
     if safe and (action~='plow' or c.online) then
         if action=='plow' then return '安全模式禁止联机直接翻土：服务器可能覆盖预览后新增的作物' end
-        if action=='harvest' then return '安全模式禁止批量收获：服务器会向背包发放作物和种子' end
+        if action=='harvest' then return '安全模式禁止批量收获作物和种子' end
         return '安全模式禁止免费资源、毁作物与强制生长操作'
     end
     if action=='plow' and (not ISFarmingMenu or not ISFarmingMenu.canDigHereSquare) then return '原版可翻土地面检查不可用' end
     if c.online and not sys.sendCommand then return '原版农业同步命令不可用' end
-    if growthAction(action) and (not sys.growPlant or not farming_vegetableconf or not farming_vegetableconf.calcWater or not farming_vegetableconf.calcDisease or (not c.online and not farming_vegetableconf.grow)) then return '完整生长接口不可用' end
-    if c.online and growthAction(action) and not finite(sys.hoursElapsed) then return '原版服务器生长时钟尚未同步' end
+    if not c.online then
+        if action=='plow' and not sys.plow then return '原版翻土接口不可用' end
+        if action=='harvest' and (not sys.harvest or not sys.gainXp) then return '原版收获或经验接口不可用' end
+        local config=farming_vegetableconf
+        if growthAction(action) and (not sys.growPlant or not config or not config.calcWater or
+            not config.calcDisease or not config.grow or not config.getSpriteName or not config.getObjectName) then
+            return '完整生长接口不可用'
+        end
+    end
     return ''
 end
 local function stop(message)
@@ -57,7 +65,11 @@ end
 local function restoreMenu()
     if s.menuTable then s.menuTable.cheat=s.menuOriginal;s.menuTable=nil;s.menuOriginal=nil end
 end
-if s.session and not same(s.session) then restoreMenu();stop('会话已改变，农业任务和预览已取消') end
+if s.session and not same(s.session) then
+    restoreMenu()
+    s.interruptedHarvest=nil
+    stop('会话已改变，农业任务和预览已取消')
+end
 s.session=identity()
 if not c.ready then restoreMenu();stop('等待可操作的存活角色') end
 local menuAllowed=c.ready and requestedMenu and reason('menu')==''
@@ -75,7 +87,8 @@ local function validCrop(key)
 end
 local function signature(p)
     if not p then return '' end
-    return table.concat({clean(p.state),clean(p.typeOfSeed),clean(p.nbOfGrow),clean(p.nextGrowing),clean(p.waterLvl),clean(p.health),clean(p.hasVegetable),clean(p.hasSeed)},'|')
+    return table.concat({clean(p.state),clean(p.typeOfSeed),clean(p.nbOfGrow),clean(p.nextGrowing),
+        clean(p.waterLvl),clean(p.health),clean(p.hasVegetable),clean(p.hasSeed),clean(p.owner)},'|')
 end
 local function plantAt(sys,x,y,z) return sys:getLuaObjectAt(x,y,z) end
 local function growthGoal(spec,p)
@@ -90,23 +103,41 @@ local function growthAllowed(p)
     return validCrop(p.typeOfSeed) and p.state=='seeded' and p:isAlive() and conf.calcWater and conf.calcDisease
         and conf.calcWater(p.waterNeeded,p.waterLvl)>=0 and conf.calcWater(p.waterLvl,p.waterNeededMax)>=0 and conf.calcDisease(p.mildewLvl)>=0
 end
+local spent={harvested=true,dead=true,rotten=true,destroyed=true}
+local function canPlow(spec,sq,p)
+    if p then
+        if c.online or not spent[p.state] or p:isAlive() or not p:getIsoObject() or
+            p:getSquare()~=sq or not system().removePlant then return false end
+        if spec.filter~='' and p.typeOfSeed~=spec.filter then return false end
+    end
+    -- The vanilla menu checks isFree(false), allowing the player's own square.
+    return sq:getFloor() and not sq:HasTree() and (not c.online or sq:isFreeOrMidair(true,true))
+        and ISFarmingMenu.canDigHereSquare(sq)
+end
 local function eligible(spec,sq,p)
-    if spec.action=='plow' then return not p and sq:getFloor() and not sq:HasTree() and sq:isFreeOrMidair(true,true) and ISFarmingMenu.canDigHereSquare(sq) end
+    if spec.action=='plow' then return canPlow(spec,sq,p) end
     if not p or not p:getIsoObject() then return false end
     if spec.filter~='' and p.typeOfSeed~=spec.filter then return false end
     if spec.action=='seed' then return p.state=='plow' and validCrop(spec.crop) end
     if spec.action=='destroy' then return p.state=='seeded' or p.state=='dead' or p.state=='rotten' end
     if spec.action=='water' then return p.state=='seeded' and p:isAlive() and type(p.waterLvl)=='number' and p.waterLvl<100 end
-    if spec.action=='harvest' then return p.state=='seeded' and p:canHarvest() end
+    if spec.action=='harvest' then
+        if p.state~='seeded' or not p:canHarvest() then return false end
+        if c.online then return true end
+        local blocked=s.interruptedHarvest and s.interruptedHarvest[p]
+        if blocked and blocked.iso==p:getIsoObject() and blocked.phase==p.nbOfGrow and
+            blocked.crop==p.typeOfSeed then return false end
+        return props[p.typeOfSeed]~=nil
+    end
     if not growthAllowed(p) then return false end
     local goal=growthGoal(spec,p)
     if not goal or goal<1 or goal>props[p.typeOfSeed].fullGrown+1 then return false end
-    if c.online and (goal<=p.nbOfGrow or not finite(p.nextGrowing) or not finite(system().hoursElapsed)) then return false end
     return true
 end
 local function targetValid(b,t)
     local sq=c.cell:getGridSquare(t.x,t.y,t.z)
     if sq~=t.square then return false end
+    if b.action=='plow' and sq:getFloor()~=t.floor then return false end
     local p=plantAt(system(),t.x,t.y,t.z)
     return p==t.plant and (not p or p:getIsoObject()==t.iso) and signature(p)==t.signature and eligible(b,sq,p)
 end
@@ -124,20 +155,20 @@ local function observed(b,t)
     if b.action=='water' then return p.waterLvl>t.water end
     if b.action=='harvest' then return p.state~='seeded' or (not p.hasVegetable and not p.hasSeed) end
     if growthAction(b.action) then
-        local phase=t.expectedPhase or t.phase
+        local phase=t.phase
         local prop=props[p.typeOfSeed]
         return p.state=='seeded' and p.nbOfGrow==phase and
-            (phase<prop.harvestLevel+1 or p.hasVegetable)
+            (phase<prop.harvestLevel+1 or p.hasVegetable) and (phase<prop.fullGrown+1 or p.hasSeed)
     end
-    return p.state=='seeded' and p.nbOfGrow==t.phase
+    return false
 end
-local function grow(b,p,t)
-    local prop=props[p.typeOfSeed]
-    local phase=b.action=='stage' and b.phase or (b.action=='ripe' and prop.fullGrown+1 or prop.harvestLevel+1)
-    p.nbOfGrow=phase-1;p.hasVegetable=false;p.hasSeed=false
+local function grow(p,t)
+    p.nbOfGrow=t.phase-1;p.hasVegetable=false;p.hasSeed=false
     system():growPlant(p,nil,true)
-    p:setSpriteName(conf.getSpriteName(p));p:setObjectName(conf.getObjectName(p));p:saveData()
-    t.phase=phase
+    local sprite=conf.getSpriteName(p)
+    if sprite then p:setSpriteName(sprite) end
+    p:setObjectName(conf.getObjectName(p))
+    p:saveData()
 end
 local function dispatch(b,t)
     local sys=system();local p=t.plant
@@ -145,18 +176,30 @@ local function dispatch(b,t)
         local args={x=t.x,y=t.y,z=t.z}
         if b.action=='seed' then args.typeOfSeed=b.crop;args.skill=c.player:getPerkLevel(Perks.Farming) end
         if b.action=='water' then args.uses=math.ceil((100-p.waterLvl)/5) end
-        if growthAction(b.action) then
-            assert(finite(sys.hoursElapsed) and finite(p.nextGrowing),'原版服务器生长时钟数据无效')
-            args.var='nextGrowing';args.count=sys.hoursElapsed-p.nextGrowing
-            t.expectedPhase=p.nbOfGrow+1
-            sys:sendCommand(c.player,'cheat',args)
-        else sys:sendCommand(c.player,b.action,args) end
-    elseif b.action=='plow' then sys:plow(t.square)
-    elseif b.action=='seed' then p:seed(b.crop,c.player:getPerkLevel(Perks.Farming))
+        sys:sendCommand(c.player,b.action,args)
+    elseif b.action=='plow' then
+        if p then
+            sys:removePlant(p)
+            assert(c.cell:getGridSquare(t.x,t.y,t.z)==t.square and t.square:getFloor()==t.floor and
+                not plantAt(sys,t.x,t.y,t.z),'旧植株未移除或地块已变化，已停止重耕')
+        end
+        sys:plow(t.square)
+    elseif b.action=='seed' then
+        local owner=c.player:getPlayerNum()
+        p:seed(b.crop,c.player:getPerkLevel(Perks.Farming))
+        p.owner=owner
+        p:saveData()
     elseif b.action=='destroy' then p:destroyThis()
     elseif b.action=='water' then p:water(nil,math.ceil((100-p.waterLvl)/5))
-    elseif b.action=='harvest' then sys:harvest(p,c.player)
-    else grow(b,p,t) end
+    elseif b.action=='harvest' then
+        -- Vanilla grants XP first. A later error may leave this yield harvestable.
+        s.interruptedHarvest=s.interruptedHarvest or {}
+        s.interruptedHarvest[p]={iso=t.iso,phase=p.nbOfGrow,crop=p.typeOfSeed}
+        if p.owner~=nil and p.owner==c.player:getPlayerNum() then sys:gainXp(c.player,p) end
+        sys:harvest(p,c.player)
+        assert(not p:canHarvest(),'收获结果未确认，已停止以防重复发放')
+        s.interruptedHarvest[p]=nil
+    else grow(p,t) end
 end
 local ok,errorMessage=pcall(function()
     if operation=='cancel' then stop('农业任务已取消；已发出的请求无法撤回')
@@ -175,20 +218,22 @@ local ok,errorMessage=pcall(function()
         local x,y,z=anchor();assert(x,'玩家坐标无效')
         s.serial=s.serial+1
         local b={action=action,radius=radius,crop=crop,filter=filter,phase=phase,x=x,y=y,z=z,session=identity(),targets={},time=now,token=tostring(s.serial)}
-        local rewindCount=0
+        local replowCount=0
         for dy=-radius,radius do for dx=-radius,radius do if dx*dx+dy*dy<=radius*radius then
             local sq=c.cell:getGridSquare(x+dx,y+dy,z)
             if sq then
                 local p=plantAt(system(),x+dx,y+dy,z)
                 if eligible(b,sq,p) then
-                    local goal=growthAction(action) and growthGoal(b,p) or nil
-                    b.targets[#b.targets+1]={x=x+dx,y=y+dy,z=z,square=sq,plant=p,iso=p and p:getIsoObject(),signature=signature(p),water=p and p.waterLvl,goal=goal,phase=c.online and growthAction(action) and p.nbOfGrow+1 or goal}
-                elseif c.online and action=='stage' and p and p.state=='seeded' and number(p.nbOfGrow,0,100) and phase<=p.nbOfGrow then rewindCount=rewindCount+1 end
+                    if action=='plow' and p then replowCount=replowCount+1 end
+                    b.targets[#b.targets+1]={x=x+dx,y=y+dy,z=z,square=sq,plant=p,iso=p and p:getIsoObject(),
+                        floor=action=='plow' and sq:getFloor(),signature=signature(p),water=p and p.waterLvl,
+                        phase=growthAction(action) and growthGoal(b,p) or nil}
+                end
             end
         end end end
         s.preview=b
-        if #b.targets==0 and rewindCount>0 then s.message='联机阶段回退不可用：原版同步只支持服务端生长前进，无法可靠重置成熟/种子标记'
-        else s.message='预览目标：'..#b.targets..'；30 秒内有效，移动后失效' end
+        local detail=replowCount>0 and '，其中重耕 '..replowCount..' 格（移除旧植株）' or ''
+        s.message='预览目标：'..#b.targets..detail..'；30 秒内有效，移动后失效'
     elseif operation=='execute' then
         local b=s.preview;s.preview=nil
         assert(not s.batch,'当前已有农业任务')
@@ -208,12 +253,7 @@ local ok,errorMessage=pcall(function()
     if not stillHere(b) or reason(b.action)~='' then stop('会话、位置或安全模式已变化，任务停止');return end
     if b.waiting then
         if observed(b,b.waiting) then
-            local completed=b.waiting;s.observed=s.observed+1;b.waiting=nil
-            if c.online and growthAction(b.action) and completed.plant.nbOfGrow<completed.goal then
-                completed.signature=signature(completed.plant)
-                completed.phase=completed.plant.nbOfGrow+1
-                b.index=b.index-1;b.next=now+200
-            end
+            s.observed=s.observed+1;b.waiting=nil
         elseif now-b.sentAt>=8000 then stop('服务器结果未确认，已停止；不会自动重试');return
         else return end
     end
@@ -225,7 +265,11 @@ local ok,errorMessage=pcall(function()
     -- Mark before invoking: an exception can occur after a request has reached the server.
     s.submitted=s.submitted+1;b.waiting=t;b.sentAt=now
     dispatch(b,t)
-    if not c.online and observed(b,t) then s.observed=s.observed+1;b.waiting=nil end
+    if not c.online then
+        assert(observed(b,t),'单机操作结果未确认，已停止任务')
+        s.observed=s.observed+1
+        b.waiting=nil
+    end
     if not b.waiting and b.index>#b.targets then s.batch=nil;s.message='农业任务已完成' else s.message=c.online and '已提交，等待服务器同步；不自动重试' or '正在处理农业任务' end
 end)
 if not ok then stop('操作停止：'..clean(errorMessage)) end

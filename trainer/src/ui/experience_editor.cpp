@@ -11,10 +11,10 @@
 
 #include "bridge/experience_bridge.hpp"
 #include "settings/localization.hpp"
-#include "settings/safety_mode.hpp"
 #include "settings/ui_preferences.hpp"
 #include "ui/animated_dropdown.hpp"
 #include "ui/components.hpp"
+#include "ui/controls/action_controls.hpp"
 
 namespace pztrainer::ui {
 namespace {
@@ -116,12 +116,12 @@ const bridge::SkillExperienceEntry* FindSelected(
 void DrawCategoryFilter() {
     ImGui::SetNextItemWidth(U(128.0f));
     if (BeginAnimatedCombo(
-            "##SkillCategory", g_category.c_str(), U(218.0f))) {
+            "##SkillCategory", g_category.c_str(), U(280.0f))) {
         constexpr std::array<const char*, 7> categories{
             "全部", "体能", "敏捷", "战斗", "枪械", "制作", "生存"};
         for (const char* category : categories) {
             const bool selected = g_category == category;
-            if (ImGui::Selectable(category, selected)) {
+            if (controls::ActionButton(category, selected)) {
                 g_category = category;
                 CloseAnimatedDropdown();
             }
@@ -163,148 +163,29 @@ void DrawSelectedEditor(const bridge::ExperienceStatus& status,
     ImGui::TextUnformatted(details);
     ImGui::PopStyleColor();
 
-    const bool multiplayer = status.session_mode ==
-        bridge::ExperienceSessionMode::MultiplayerClient;
-    const bool exercise_route = entry->online_route ==
-            bridge::SkillOnlineRoute::FitnessExercise ||
-        entry->online_route == bridge::SkillOnlineRoute::StrengthExercise;
-    const float remaining_to_max =
-        std::max(50.0f, entry->max_level_xp - entry->total_xp);
-    if (exercise_route && multiplayer) {
-        ImGui::PushStyleColor(ImGuiCol_Text, components::kMuted);
-        ImGui::TextUnformatted(settings::Translate(
-            "联机添加经验目前会被检测，等待后续更新"));
-        ImGui::PopStyleColor();
-    } else {
-        components::StepperRow(
-            "增加经验", &g_amount, 50.0f,
-            std::max(1000.0f, remaining_to_max), 50.0f, "%.0f", false);
+    const bool can_edit = bridge::CanEditSkill(
+        status.session_mode, status.initialized && status.player_ready, entry->level);
+    if (!status.player_ready) {
+        controls::Hint(status.message.c_str());
+    } else if (status.session_mode != bridge::ExperienceSessionMode::Local) {
+        controls::Hint("请先进入单机存档");
     }
-    const bool radio_route = entry->online_route ==
-        bridge::SkillOnlineRoute::RadioTeaching;
-    const bool maintenance_route = entry->online_route ==
-        bridge::SkillOnlineRoute::MaintenanceTraining;
-    const bool radio_cutoff_reached = multiplayer && radio_route &&
-        status.media_level_cutoff > 0 && entry->level >= status.media_level_cutoff;
-    const bool can_apply = status.player_ready &&
-        !(multiplayer && exercise_route) && (!multiplayer ||
-        (entry->online_supported && !radio_cutoff_reached &&
-         (!radio_route || status.nearby_receiver_ready)));
-    ImGui::BeginDisabled(!can_apply);
-    const char* apply_label = "添加经验";
-    if (multiplayer) {
-        if (exercise_route) {
-            apply_label = "等待更新";
-        } else if (maintenance_route) {
-            apply_label = status.maintenance_training_active
-                ? "停止训练"
-                : "低频训练";
-        } else {
-            apply_label = "广播训练";
-        }
-    }
-    const bool show_level_button = !multiplayer || radio_route;
-    const float button_gap = U(8.0f);
-    const float standard_button_width = U(92.0f);
-    const float api_button_width = U(132.0f);
-    const float button_height = U(30.0f);
-    const float action_width = standard_button_width + button_gap +
-        api_button_width + (show_level_button
-            ? button_gap + standard_button_width
-            : 0.0f);
-    const float action_x = std::max(
-        0.0f, ImGui::GetContentRegionAvail().x - action_width);
-    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + action_x);
-    if (ImGui::Button(
-            settings::Translate(apply_label),
-            ImVec2(standard_button_width, button_height))) {
+
+    ImGui::BeginDisabled(!can_edit);
+    const float maximum = std::max(1000.0f, entry->max_level_xp - entry->total_xp);
+    g_amount = std::clamp(g_amount, 50.0f, maximum);
+    components::StepperRow("增加经验", &g_amount, 50.0f, maximum, 50.0f, "%.0f", false);
+
+    const float gap = U(8.0f);
+    const float button_width = (ImGui::GetContentRegionAvail().x - gap) * 0.5f;
+    if (controls::ActionButton("添加经验", false, button_width) && can_edit) {
         bridge::AddSkillExperience(entry->id, g_amount);
     }
-    ImGui::EndDisabled();
-    if (multiplayer && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-        if (!entry->online_supported) {
-            components::RoundedTooltip("该技能没有原版广播教学代码，联机不可用。");
-        } else if (radio_cutoff_reached) {
-            components::RoundedTooltip(
-                "当前技能已达到服务器媒体教学等级上限，广播不会再增加经验。"
-            );
-        } else if (exercise_route) {
-            components::RoundedTooltip(
-                "联机直接添加健身或力量经验目前会被服务器检测，等待后续更新。"
-            );
-        } else if (maintenance_route) {
-            if (status.maintenance_training_active) {
-                char tooltip[192]{};
-                std::snprintf(
-                    tooltip, sizeof(tooltip),
-                    "固定每 2 秒最多提交一次，普通攻击时自动暂停；已提交 %d 次。再次点击可停止。",
-                    status.maintenance_packets_sent);
-                components::RoundedTooltip(tooltip);
-            } else {
-                components::RoundedTooltip(
-                    "装备有耐久的近战武器后开始。为避开已确认的 HitWeapon 限速，固定低频提交；训练期间不要普通攻击。"
-                );
-            }
-        } else if (!status.nearby_receiver_ready) {
-            components::RoundedTooltip("站在开启且音量不为零的收音机或电视 5 格内。");
-        } else {
-            components::RoundedTooltip(
-                "提交普通 WaveSignal 广播事件，由服务端教学逻辑增加本人经验；不使用管理员指令。"
-            );
-        }
-    }
-    if (!multiplayer) {
-        ImGui::SameLine(0.0f, button_gap);
-        ImGui::BeginDisabled(entry->level >= 10 || !status.player_ready);
-        if (ImGui::Button(
-                settings::Translate("提升 1 级"),
-                ImVec2(standard_button_width, button_height))) {
-            bridge::AddSkillLevel(entry->id);
-        }
-        ImGui::EndDisabled();
-    } else if (radio_route) {
-        ImGui::SameLine(0.0f, button_gap);
-        ImGui::BeginDisabled(!can_apply || entry->level >= 10);
-        if (ImGui::Button(
-                settings::Translate("一次升满"),
-                ImVec2(standard_button_width, button_height))) {
-            constexpr float kServerXpReductionCompensation = 5.0f;
-            bridge::AddSkillExperience(
-                entry->id,
-                std::max(1.0f,
-                    remaining_to_max * kServerXpReductionCompensation + 1.0f));
-        }
-        ImGui::EndDisabled();
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-            components::RoundedTooltip(
-                "必须在达到媒体教学等级上限前使用；请求量已补偿服务器的默认经验速率缩减，最终经验仍由服务器封顶。"
-            );
-        }
-    }
-    ImGui::SameLine(0.0f, button_gap);
-    const bool vanilla_api_available =
-        status.session_mode != bridge::ExperienceSessionMode::Unknown &&
-        !settings::IsSafeModeEnabled() && status.player_ready;
-    const char* vanilla_api_label = multiplayer
-        ? "原版 API + PlayerXp 快照" : "原版 API 添加经验";
-    ImGui::BeginDisabled(!vanilla_api_available);
-    if (ImGui::Button(
-            settings::Translate(vanilla_api_label),
-            ImVec2(api_button_width, button_height))) {
-        bridge::AddSkillExperienceVanilla(entry->id, g_amount);
+    ImGui::SameLine(0.0f, gap);
+    if (controls::ActionButton("提升 1 级", false, button_width) && can_edit) {
+        bridge::AddSkillLevel(entry->id);
     }
     ImGui::EndDisabled();
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-        if (settings::IsSafeModeEnabled()) {
-            components::RoundedTooltip("安全模式已开启。请到设置中关闭安全模式后使用原版 API。");
-        } else if (!status.player_ready) {
-            components::RoundedTooltip("等待玩家对象准备完成。");
-        } else if (multiplayer) {
-            components::RoundedTooltip(
-                "发送客户端完整 PlayerXp 经验快照；服务端仅在玩家 ID 可解析且角色存活时载入，当前协议没有确认回执，其他技能以本地快照为准。"
-            );
-        }
-    }
     components::EndCard();
 }
 
@@ -317,27 +198,28 @@ void DrawExperienceEditor() {
         g_selected_id.clear();
         g_amount = 100.0f;
     }
-    components::SectionLabel("技能与熟练度");
-    ImGui::Dummy(ImVec2(0.0f, U(4.0f)));
-
-    ImGui::SetNextItemWidth(std::max(
-        U(180.0f), ImGui::GetContentRegionAvail().x - U(136.0f)));
-    ImGui::InputTextWithHint(
-        "##SkillSearch", settings::Translate("搜索技能名称或 ID"),
-        g_search.data(), g_search.size());
-    ImGui::SameLine(0.0f, U(8.0f));
-    DrawCategoryFilter();
+    if (ImGui::BeginTable("SkillFilters", 2)) {
+        ImGui::TableSetupColumn("SkillSearch", ImGuiTableColumnFlags_WidthStretch);
+        ImGui::TableSetupColumn("SkillCategory", ImGuiTableColumnFlags_WidthFixed, U(128.0f));
+        ImGui::TableNextColumn();
+        controls::TextField("技能与熟练度", g_search.data(), g_search.size(), "搜索技能名称或 ID");
+        ImGui::TableNextColumn();
+        ImGui::SetCursorPosY(ImGui::GetCursorPosY() + ImGui::GetTextLineHeightWithSpacing());
+        DrawCategoryFilter();
+        ImGui::EndTable();
+    }
     ImGui::Dummy(ImVec2(0.0f, U(8.0f)));
 
     components::BeginCard("SkillList", nullptr, ImVec2(0.0f, 365.0f));
     ImGui::BeginChild("SkillRows", ImVec2(0.0f, 0.0f));
-    bool any_visible = false;
+    const auto* selected = FindSelected(status);
+    if (selected == nullptr || !Matches(*selected)) g_selected_id.clear();
     for (const bridge::SkillExperienceEntry& entry : status.entries) {
         if (!Matches(entry)) continue;
-        any_visible = true;
+        if (g_selected_id.empty()) g_selected_id = entry.id;
         DrawSkillRow(entry);
     }
-    if (!any_visible) {
+    if (g_selected_id.empty()) {
         ImGui::PushStyleColor(ImGuiCol_Text, components::kMuted);
         ImGui::TextUnformatted(status.player_ready
             ? settings::Translate("没有匹配的技能")
@@ -347,9 +229,6 @@ void DrawExperienceEditor() {
     ImGui::EndChild();
     components::EndCard();
 
-    if (g_selected_id.empty() && !status.entries.empty()) {
-        g_selected_id = status.entries.front().id;
-    }
     ImGui::Dummy(ImVec2(0.0f, U(8.0f)));
     DrawSelectedEditor(status, FindSelected(status));
 }

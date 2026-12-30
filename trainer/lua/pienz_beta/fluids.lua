@@ -28,6 +28,7 @@ function M.new(host,engine)
     end
     function f:submit(tokens,fluidId,epoch)
         if type(tokens)~="table" or #tokens<1 or #tokens>256 then return -3 end
+        if engine:observe().online or not host:permission("fluids") then return -4 end
         local fluid=host:fluidById(fluidId)
         if not fluid then return -3 end
         local targets,seen={},{}
@@ -41,8 +42,7 @@ function M.new(host,engine)
             t.total=#targets
             local r=targets[index]
             if not r then
-                local phase=(t.skipped>0 or t.failed>0) and "PARTIAL" or (engine.session.online and "SUBMITTED_UNCONFIRMED" or "SUCCEEDED")
-                t:finish(phase,t.evidence,engine.session.online and "SERVER_RESULT_UNCONFIRMED" or "")
+                t:finish((t.skipped>0 or t.failed>0) and "PARTIAL" or "SUCCEEDED",t.evidence)
                 return
             end
             t.scanned=t.scanned+1
@@ -55,7 +55,7 @@ function M.new(host,engine)
                 t.submitted=t.submitted+1
                 local info=host:fluidInfo(r.item)
                 if info.amount>=info.capacity-0.001 then t.observed=t.observed+1
-                elseif not engine.session.online then t.failed=t.failed+1 end
+                else t.failed=t.failed+1 end
                 t.evidence="LOCAL_APPLIED"
             end
             index=index+1

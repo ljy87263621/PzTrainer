@@ -1,5 +1,7 @@
 # PienZ 原生增量整合
 
+> 本文记录旧版实现。42.23.0 的可用功能、权限和移除项见[功能 Index](FEATURE_INDEX_42_23.md)。
+
 本页记录 `SDK/Pienz` 中 PienZ DLL 的反编译／恢复证据如何进入 PzTrainer。PienZ 原 DLL 不作为本项目的链接输入，也不由本项目重新打包；本项目只使用恢复出的 Java 行为、JNI 类型和原生字符串作为对照，按当前 Project Zomboid SDK 重新实现。
 
 ## 当前首个原生增量

@@ -23,15 +23,10 @@ inline bool NeedsPreparedItemCreation(const std::string& type) {
 }
 inline std::uint32_t PreparedItemSpawnMethods(const std::string& type) {
     if(!NeedsPreparedItemCreation(type))return 0;
-    auto methods=ItemSpawnMethodMask(ItemSpawnMethod::Game) |
-        ItemSpawnMethodMask(ItemSpawnMethod::CorpsePayload) |
-        ItemSpawnMethodMask(ItemSpawnMethod::MediaPayload);
-    if(IsDynamicMoveableItemType(type))methods|=ItemSpawnMethodMask(ItemSpawnMethod::LightPayload);
-    return methods;
+    return ItemSpawnMethodMask(ItemSpawnMethod::Game);
 }
-inline bool PreparedItemSupportsMethod(const std::string& type,ItemSpawnMethod method) {
-    return !NeedsPreparedItemCreation(type) ||
-        (PreparedItemSpawnMethods(type)&ItemSpawnMethodMask(method))!=0;
+inline bool PreparedItemSupportsMethod(const std::string& type, ItemSpawnMethod method) {
+    return !type.empty() && method == ItemSpawnMethod::Game;
 }
 inline std::string ItemSearchLower(std::string value) {
     std::transform(value.begin(),value.end(),value.begin(),[](unsigned char c) {

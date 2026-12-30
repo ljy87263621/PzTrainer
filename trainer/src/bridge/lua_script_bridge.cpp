@@ -291,6 +291,13 @@ bool QueueCompile(JNIEnv* env, ScriptRecord& record) {
     }
     const std::string source{
         std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
+    // Match the retired example's own UI and callback, not another file with the same name.
+    if (source.find("-- PZSA Item ESP") != std::string::npos &&
+        source.find(R"(PZSA.ui.category("物品 ESP",)") != std::string::npos &&
+        source.find("Events.OnPostUIDraw.Add(onPostUIDraw)") != std::string::npos) {
+        SetError(record, "物品 ESP 已内置，请在视觉菜单中开启，无需再运行旧示例");
+        return false;
+    }
     jobject environment = env->GetStaticObjectField(
         g_bindings.lua_manager, g_bindings.lua_environment);
     jstring java_source = JavaStringFromUtf8(env, source);

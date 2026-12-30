@@ -12,7 +12,6 @@
 #include "bridge/player_resource_bridge.hpp"
 #include "bridge/free_build_bridge.hpp"
 #include "bridge/multi_hit_bridge.hpp"
-#include "bridge/packet_audit.hpp"
 #include "bridge/timed_action_bridge.hpp"
 #include "settings/localization.hpp"
 #include "ui/components.hpp"
@@ -42,15 +41,20 @@ void DrawCharacterStatus() {
         bridge::GetFreeBuildStatus();
     const bridge::TimedActionStatus& timed_action_status =
         bridge::GetTimedActionStatus();
-    const auto show_online_stat_hint = [&condition_status]() {
-        if (!condition_status.multiplayer || !ImGui::IsItemHovered()) return;
-        components::RoundedTooltip(
-            condition_status.server_stat_sync_available
-                ? settings::Translate(
-                    "联机属性使用原版同步链路；服务器仍会最终校验并可能回写。")
-                : settings::Translate(
-                    "当前角色没有可用的服务器属性同步路径，修改可能只在本地生效。")
-        );
+    const bool local_player = status.player_ready &&
+        status.session_mode == bridge::PlayerHealthSessionMode::Local;
+    const char* local_reason = "仅在单机存档中控制本地角色时可用";
+    const auto draw_toggle = [](const char* label, bool available, bool enabled,
+                                void (*set_enabled)(bool), const char* reason,
+                                const char* tooltip = nullptr, bool divider = true) {
+        if (!available) {
+            components::CompactDisabledToggleRow(label, false, reason, divider);
+            return;
+        }
+        if (components::CompactToggleRow(label, &enabled, divider)) {
+            set_enabled(enabled);
+        }
+        if (tooltip && ImGui::IsItemHovered()) components::RoundedTooltip(tooltip);
     };
 
     ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(6.0f, 0.0f));
@@ -68,31 +72,31 @@ void DrawCharacterStatus() {
     components::BeginCompactCard(
         "HealthProtection", nullptr, ImVec2(0.0f, 0.0f));
 
-    bool infinite_health = status.infinite_health_enabled;
-    if (components::CompactToggleRow("无限生命", &infinite_health)) {
-        bridge::SetInfiniteHealthEnabled(infinite_health);
+    if (status.infinite_health_available) {
+        bool infinite_health = status.infinite_health_enabled;
+        if (components::CompactToggleRow("无限生命", &infinite_health)) {
+            bridge::SetInfiniteHealthEnabled(infinite_health);
+        }
+    } else {
+        components::CompactDisabledToggleRow("无限生命", false, status.message.c_str());
     }
 
     if (status.invincibility_available) {
         bool invincibility = status.invincibility_enabled;
-        if (components::CompactToggleRow(
-                "无敌模式", &invincibility, false)) {
+        if (components::CompactToggleRow("无敌模式", &invincibility, false)) {
             bridge::SetInvincibilityEnabled(invincibility);
         }
         if (ImGui::IsItemHovered()) {
-            components::RoundedTooltip(
-                settings::Translate(
-                    "联机无敌必须在连接服务器前开启；已连接后需断开并重新连接，服务器确认后才生效。")
-            );
+            components::RoundedTooltip(status.invincibility_message.c_str());
         }
     } else {
         components::CompactDisabledToggleRow(
-            "无敌模式", status.invincibility_enabled,
-            status.invincibility_message.c_str(),
-            true);
+            "无敌模式", false, status.invincibility_message.c_str(), false);
     }
-    if (status.session_mode == bridge::PlayerHealthSessionMode::MultiplayerClient && !status.invincibility_available)
+    if (status.session_mode == bridge::PlayerHealthSessionMode::MultiplayerClient ||
+        status.session_mode == bridge::PlayerHealthSessionMode::DedicatedServer) {
         controls::Hint(status.invincibility_message.c_str());
+    }
 
     if (movement_status.no_clip_available) {
         bool no_clip = movement_status.no_clip_enabled;
@@ -103,10 +107,10 @@ void DrawCharacterStatus() {
     } else {
         components::CompactDisabledToggleRow(
             "人物穿墙", false,
-            "人物移动桥接尚未初始化。",
+            movement_status.message.c_str(),
             false);
     }
-    if (carry_status.available) {
+    if (local_player && carry_status.available) {
         bool unlimited_carry = carry_status.enabled;
         if (components::CompactToggleRow(
                 "无限负重", &unlimited_carry)) {
@@ -122,116 +126,42 @@ void DrawCharacterStatus() {
         ImGui::EndGroup();
         if (ImGui::IsItemHovered()) {
             components::RoundedTooltip(
-                "启用后解除人物主背包容量限制，最大负重按原版数值乘以此倍率，不会重复叠加。联机定期同步，关闭后恢复原版。");
+                "按原版最大负重计算倍率，关闭后恢复原值。");
         }
     } else {
         components::CompactDisabledToggleRow(
-            "无限负重", false, carry_status.message.c_str(),
+            "无限负重", false, local_player ? carry_status.message.c_str() : local_reason,
             false);
     }
-    if (condition_status.fatigue_available) {
-        bool fatigue_protection = condition_status.fatigue_enabled;
-        if (components::CompactToggleRow("无疲劳", &fatigue_protection)) {
-            bridge::SetFatigueProtectionEnabled(fatigue_protection);
-        }
-        show_online_stat_hint();
-    } else {
-        components::CompactDisabledToggleRow(
-            "无疲劳", false,
-            "当前会话没有可用的服务器属性同步路径。"
-        );
-    }
-    if (condition_status.panic_available) {
-        bool panic_protection = condition_status.panic_enabled;
-        if (components::CompactToggleRow("无恐慌", &panic_protection)) {
-            bridge::SetPanicProtectionEnabled(panic_protection);
-        }
-        show_online_stat_hint();
-    } else {
-        components::CompactDisabledToggleRow(
-            "无恐慌", false,
-            "当前会话没有可用的服务器属性同步路径。"
-        );
-    }
-    if (condition_status.hunger_available) {
-        bool hunger_protection = condition_status.hunger_enabled;
-        if (components::CompactToggleRow("无饥饿", &hunger_protection)) {
-            bridge::SetHungerProtectionEnabled(hunger_protection);
-        }
-        show_online_stat_hint();
-    } else {
-        components::CompactDisabledToggleRow(
-            "无饥饿", false,
-            "当前会话没有可用的服务器属性同步路径。"
-        );
-    }
-    if (condition_status.thirst_available) {
-        bool thirst_protection = condition_status.thirst_enabled;
-        if (components::CompactToggleRow("无口渴", &thirst_protection)) {
-            bridge::SetThirstProtectionEnabled(thirst_protection);
-        }
-        if (condition_status.multiplayer && ImGui::IsItemHovered()) {
-            components::RoundedTooltip(
-                settings::Translate(
-                    "联机无口渴优先使用原版 Drink 提交，不依赖 CanModifyBodyStats；服务器仍可回写最终值。")
-            );
-        }
-    } else {
-        components::CompactDisabledToggleRow(
-            "无口渴", false, "当前会话没有可用的口渴同步路径。"
-        );
-    }
-    if (condition_status.negative_moodles_available) {
-        bool negative_moodles = condition_status.negative_moodles_enabled;
-        if (components::CompactToggleRow("移除负面心情", &negative_moodles)) {
-            bridge::SetNegativeMoodlesProtectionEnabled(negative_moodles);
-        }
-        show_online_stat_hint();
-        if (ImGui::IsItemHovered()) {
-            components::RoundedTooltip(
-                "只清理可编辑的负面角色属性；不会修改体温、负重或实际伤口。");
-        }
-    } else {
-        components::CompactDisabledToggleRow(
-            "移除负面心情", false,
-            "当前会话没有可用的服务器属性同步路径。"
-        );
-    }
-    if (condition_status.infection_immunity_available) {
-        bool infection_immunity = condition_status.infection_immunity_enabled;
-        if (components::CompactToggleRow(
-                "免疫感染/咬伤", &infection_immunity)) {
-            bridge::SetInfectionImmunityEnabled(infection_immunity);
-        }
-        if (ImGui::IsItemHovered()) {
-            components::RoundedTooltip(
-                "清除尸毒感染、假感染、普通伤口感染和咬伤状态，并通过 PlayerDamage 同步；不代表服务器不会产生新的伤害事件。");
-        }
-    } else {
-        components::CompactDisabledToggleRow(
-            "免疫感染/咬伤", false, "当前会话没有可用的伤势同步路径。"
-        );
-    }
+    const char* condition_reason = condition_status.message.c_str();
+    draw_toggle("无疲劳", condition_status.fatigue_available,
+                condition_status.fatigue_enabled, bridge::SetFatigueProtectionEnabled,
+                condition_reason);
+    draw_toggle("无恐慌", condition_status.panic_available,
+                condition_status.panic_enabled, bridge::SetPanicProtectionEnabled,
+                condition_reason);
+    draw_toggle("无饥饿", condition_status.hunger_available,
+                condition_status.hunger_enabled, bridge::SetHungerProtectionEnabled,
+                condition_reason);
+    draw_toggle("无口渴", condition_status.thirst_available,
+                condition_status.thirst_enabled, bridge::SetThirstProtectionEnabled,
+                condition_reason);
+    draw_toggle("移除负面心情", condition_status.negative_moodles_available,
+                condition_status.negative_moodles_enabled,
+                bridge::SetNegativeMoodlesProtectionEnabled, condition_reason,
+                "只清理可编辑的负面角色属性，保留体温、负重和实际伤口。");
+    draw_toggle("免疫感染/咬伤", condition_status.infection_immunity_available,
+                condition_status.infection_immunity_enabled,
+                bridge::SetInfectionImmunityEnabled, condition_reason,
+                "清除尸毒感染、假感染、普通伤口感染和咬伤状态。");
     extensions::Toggle("无肌肉酸痛", 16);
     extensions::Toggle("隐身", 256);
-    bool map_teleport = teleport_status.enabled;
-    if (components::CompactToggleRow(
-            "地图点击传送", &map_teleport, false)) {
-        bridge::SetPlayerTeleportEnabled(map_teleport);
-    }
-    if (ImGui::IsItemHovered()) {
-        components::RoundedTooltip(
-            "打开世界地图后，按住 Alt 并点击鼠标左键。联机服务器仍可能因速度或穿墙检查踢出玩家。");
-    }
-    if (teleport_status.enabled) {
-        if (teleport_status.cooldown_active) {
-            ImGui::TextDisabled(
-                settings::Translate("下一次传送需要等待 %u 秒"),
-                teleport_status.cooldown_remaining_seconds);
-        } else {
-            ImGui::TextDisabled(
-                "%s", settings::Translate(teleport_status.message.c_str()));
-        }
+    draw_toggle("地图点击传送", teleport_status.player_ready,
+                teleport_status.enabled, bridge::SetPlayerTeleportEnabled,
+                teleport_status.message.c_str(),
+                "打开世界地图，按住 Alt 并用鼠标左键点击目标位置。", false);
+    if (teleport_status.player_ready && teleport_status.enabled) {
+        ImGui::TextDisabled("%s", settings::Translate(teleport_status.message.c_str()));
     }
     components::EndCard();
 
@@ -248,39 +178,24 @@ void DrawCharacterStatus() {
     ImGui::Dummy(ImVec2(0.0f, 3.0f));
     components::BeginCompactCard(
         "PlayerResources", nullptr, ImVec2(0.0f, 0.0f));
-    bool endurance_recovery = resource_status.endurance_recovery_enabled;
-    if (components::CompactToggleRow("联机休息补偿／快速体力", &endurance_recovery)) {
-        bridge::SetEnduranceRecoveryEnabled(endurance_recovery);
-    }
-    if (ImGui::IsItemHovered()) {
-        components::RoundedTooltip(
-            "不生成也不消耗任何物品。联机跑步／冲刺时额外提交普通移动状态，让服务器走自然恢复分支；攻击的独立体力消耗、严重超重状态仍可能短暂扣除，停止攻击后由服务器自然恢复。普通定时动作、载具状态或服务器反作弊可能打断／拒绝补偿；这不是权限版的真正无限体力。单人模式仍直接锁定满体力。"
-        );
-    }
-    if (endurance_recovery &&
-        resource_status.session_mode ==
-            bridge::PlayerResourceSessionMode::MultiplayerClient) {
-        ImGui::TextDisabled(
-            "%s", settings::Translate(resource_status.message.c_str()));
-    }
-    bool durability_protection = resource_status.durability_protection_enabled;
-    if (components::CompactToggleRow(
-            "手持装备无限耐久", &durability_protection)) {
-        bridge::SetDurabilityProtectionEnabled(durability_protection);
-    }
-    bool infinite_ammo = ammo_status.enabled;
-    if (components::CompactToggleRow("无限子弹", &infinite_ammo, false)) {
-        bridge::SetInfiniteAmmoEnabled(infinite_ammo);
-    }
-    bool no_weapon_jam = weapon_reliability_status.enabled;
-    if (components::CompactToggleRow("枪械防卡壳", &no_weapon_jam, false)) {
-        bridge::SetNoWeaponJamEnabled(no_weapon_jam);
-    }
-    if (ImGui::IsItemHovered()) {
-        components::RoundedTooltip(
-            "仅对当前主手远程枪械生效。开启时把原版卡壳概率临时设为 0；切枪或关闭后恢复该枪原值。若枪械已经卡壳，会清除状态并通过 SyncHandWeaponFields 同步服务器。不会修改弹药、射速、装填或耐久，普通联机账号可用。"
-        );
-    }
+    const bool resources_ready = local_player && resource_status.player_ready &&
+        resource_status.session_mode == bridge::PlayerResourceSessionMode::Local;
+    const char* resource_reason = local_player ? resource_status.message.c_str() : local_reason;
+    draw_toggle("无限体力", resources_ready, resource_status.endurance_recovery_enabled,
+                bridge::SetEnduranceRecoveryEnabled, resource_reason,
+                "将当前角色的体力维持在最大值。");
+    draw_toggle("手持装备无限耐久", resources_ready,
+                resource_status.durability_protection_enabled,
+                bridge::SetDurabilityProtectionEnabled, resource_reason);
+    draw_toggle("无限子弹", local_player && ammo_status.player_ready &&
+                    ammo_status.session_mode == bridge::PlayerResourceSessionMode::Local,
+                ammo_status.enabled, bridge::SetInfiniteAmmoEnabled,
+                local_player ? ammo_status.message.c_str() : local_reason);
+    draw_toggle("枪械防卡壳", local_player && weapon_reliability_status.player_ready &&
+                    weapon_reliability_status.session_mode == bridge::PlayerResourceSessionMode::Local,
+                weapon_reliability_status.enabled, bridge::SetNoWeaponJamEnabled,
+                local_player ? weapon_reliability_status.message.c_str() : local_reason,
+                "仅作用于当前主手枪械，切枪或关闭后恢复原有卡壳概率。", false);
     components::EndCard();
 
     ImGui::Dummy(ImVec2(0.0f, 10.0f));
@@ -293,29 +208,18 @@ void DrawCharacterStatus() {
     components::EndCard();
 
     ImGui::Dummy(ImVec2(0.0f, 10.0f));
-    components::SectionLabel("联机战斗与建造");
+    components::SectionLabel("战斗与建造");
     ImGui::Dummy(ImVec2(0.0f, 3.0f));
     components::BeginCompactCard(
         "MultiplayerCombatBuild", nullptr, ImVec2(0.0f, 0.0f));
-    bool multi_hit = multi_hit_status.enabled;
-    if (components::CompactToggleRow("多目标攻击僵尸", &multi_hit)) {
-        bridge::SetMultiHitEnabled(multi_hit);
-    }
-    if (ImGui::IsItemHovered()) {
-        components::RoundedTooltip(
-            "使用游戏原版多目标命中列表；服务器仍会检查武器、距离、目标、PVP 规则和反作弊。无需管理权限。如果服务器允许 PVP，附近可攻击玩家也可能进入原版挥击列表。联机实战仍需验证。"
-        );
-    }
-    bool free_build = free_build_status.enabled;
-    if (components::CompactToggleRow(
-            "创造模式／免费建造", &free_build, false)) {
-        bridge::SetFreeBuildEnabled(free_build);
-    }
-    if (ImGui::IsItemHovered()) {
-        components::RoundedTooltip(
-            "不刷物品，也不伪造背包材料。仅允许占地 1 格、只生成 1 个结构的建筑免费构建；多格、多层、窗户或复合结构会生成实体幽灵且不可正常拆除，因此会直接禁止构建。无需管理权限。"
-        );
-    }
+    draw_toggle("多目标攻击僵尸", local_player && multi_hit_status.player_ready,
+                multi_hit_status.enabled, bridge::SetMultiHitEnabled,
+                local_player ? multi_hit_status.message.c_str() : local_reason,
+                "使用游戏原版多目标命中列表。");
+    draw_toggle("创造模式／免费建造", local_player && free_build_status.available,
+                free_build_status.enabled, bridge::SetFreeBuildEnabled,
+                local_player ? free_build_status.message.c_str() : local_reason,
+                "使用原版建造模式。可建范围由游戏决定，关闭时保留原先已开启的模式。");
     if (timed_action_status.available) {
         bool timed_action = timed_action_status.enabled;
         if (components::CompactToggleRow(
@@ -324,7 +228,7 @@ void DrawCharacterStatus() {
         }
         if (ImGui::IsItemHovered()) {
             components::RoundedTooltip(
-                "单机直接使用原版状态；联机仅对连接角色具备 UseTimedActionInstantCheat 时开放。启用后仍由服务端重新计算 BuildAction/FishingAction 时长；已在队列中的动作需要重新开始。"
+                "单机需要 -debug。主持或管理员还需原版瞬间定时动作权限。已排队的动作需要重新开始，联机时长由服务器决定。"
             );
         }
     } else {
@@ -333,28 +237,18 @@ void DrawCharacterStatus() {
             timed_action_status.message.c_str(),
             true);
     }
-    if (multi_hit_status.enabled && !multi_hit_status.applied) {
+    if (local_player && multi_hit_status.enabled && !multi_hit_status.applied) {
         ImGui::TextDisabled(
             "%s", settings::Translate(multi_hit_status.message.c_str()));
     }
-    if (free_build_status.operation_pending ||
-        (free_build_status.enabled && !free_build_status.applied)) {
+    if (local_player && free_build_status.available &&
+        free_build_status.enabled != free_build_status.applied) {
         ImGui::TextDisabled(
             "%s", settings::Translate(free_build_status.message.c_str()));
     }
     if (timed_action_status.enabled && !timed_action_status.applied) {
         ImGui::TextDisabled(
             "%s", settings::Translate(timed_action_status.message.c_str()));
-    }
-    const std::vector<bridge::PacketAuditEntry> audit =
-        bridge::SnapshotPacketAudit();
-    if (!audit.empty()) {
-        const bridge::PacketAuditEntry& last = audit.back();
-        ImGui::TextDisabled(
-            "最近一次网络入口：%s · %s · %s",
-            bridge::PacketAuditKindName(last.kind),
-            last.accepted ? "已提交" : "已拒绝/未启用",
-            last.detail.c_str());
     }
     components::EndCard();
 

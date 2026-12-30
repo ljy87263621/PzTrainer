@@ -15,8 +15,6 @@ public final class RecordedMediaItemsTest {
         ++checks; if(!value) throw new AssertionError(message);
     }
     public static void prepare() throws Exception {
-        zombie.core.random.RandStandard.INSTANCE.init();
-        zombie.core.random.RandLua.INSTANCE.init();
         zombie.network.GameServer.server=true;
         Field mod=ScriptManager.class.getDeclaredField("currentLoadFileMod");
         mod.setAccessible(true); mod.set(null,"pz-vanilla");

@@ -5,11 +5,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import zombie.MainThread;
 import zombie.characters.IsoPlayer;
 import zombie.characters.Capability;
-import zombie.characters.Role;
 import zombie.network.GameClient;
-import zombie.network.GameServer;
 import zombie.Lua.LuaManager;
-import pztrainer.player.GodModeConnection;
 
 public final class ExtensionRuntime {
     private static final AtomicBoolean queued = new AtomicBoolean();
@@ -19,6 +16,7 @@ public final class ExtensionRuntime {
     private static volatile int flags, range = 10;
     private static volatile String status = "等待角色或角色创建界面";
     private static volatile String access = "";
+    private static volatile ExtensionAccess.State lastPermissions;
     private static volatile String session = "";
     private static volatile String catalogue = "";
     private static IsoPlayer previousPlayer;
@@ -33,7 +31,7 @@ public final class ExtensionRuntime {
     private ExtensionRuntime() {}
 
     public static boolean command(String action, String payload, int radius) {
-        if (action == null || payload == null || payload.length() > 16384) return false;
+        if (!ExtensionAccess.known(action) || action.startsWith("flag:") || payload == null || payload.length() > 16384) return false;
         String compatibility = GameCompatibility.failure();
         if (!compatibility.isEmpty()) { status = compatibility; return false; }
         long creationEpoch=0;
@@ -45,27 +43,27 @@ public final class ExtensionRuntime {
         return pending.compareAndSet(null, new Command(action, payload, Math.clamp(radius, 1, 15), IsoPlayer.getInstance(), LuaManager.env, GameClient.connection, creationEpoch));
     }
 
-    public static String snapshot() { return access + "\u001d" + session + "\n" + status + "\n" + VehiclePhysics.status() + "\u001e" + catalogue + "\u001f" + PienzRuntime.buildCatalogSnapshot() + "\u001c" + PienzRuntime.spriteImageSnapshot() + "\u001b" + fishCatalogSnapshot() + "\u001a" + PienzRuntime.taskSnapshot() + "\u0019" + PlayerRoster.snapshot() + "\u0018" + heartbeat; }
-
-    private static String fishCatalogSnapshot() {
-        String[] catalog = pztrainer.extensions.PienzRuntime.fishingCatalogSnapshot();
-        StringBuilder result = new StringBuilder();
-        for (int index = 0; index + 1 < catalog.length && index < 512; index += 2) {
-            String fullType = catalog[index];
-            String label = catalog[index + 1];
-            if (fullType == null || fullType.isBlank() || label == null || label.isBlank()) continue;
-            result.append(fishCatalogField(fullType)).append('\t').append(fishCatalogField(label)).append('\n');
-        }
-        return result.toString();
+    public static void itemEsp(int flags, int range, int maximum, float r, float g, float b, float a, String blacklist) {
+        ItemEspRuntime.configure(flags, range, maximum, r, g, b, a, blacklist);
     }
 
-    private static String fishCatalogField(String value) {
-        StringBuilder result = new StringBuilder(Math.min(value.length(), 256));
-        for (int index = 0; index < value.length() && result.length() < 256; index++) {
-            char ch = value.charAt(index);
-            result.append(ch == '\t' || ch == '\r' || ch == '\n' || ch == '\u001b' ? ' ' : ch);
-        }
-        return result.toString();
+    /** Recheck the actual player and game-granted permission immediately before native toggles. */
+    public static String nativeOptionRestriction(IsoPlayer player, boolean timed) {
+        String compatibility = GameCompatibility.failure();
+        if (!compatibility.isEmpty()) return compatibility;
+        if (!GameSession.activeLocalPlayer(player)) return "等待可操作的存活角色";
+        GameSession mode = GameSession.current();
+        return mode.nativeOptionRestriction(timed, zombie.core.Core.debug,
+            timed && mode.permits(Capability.UseTimedActionInstantCheat));
+    }
+
+    public static String itemEspStatus() { return ItemEspRuntime.status(); }
+
+    public static String snapshot() { return access + "\u001d" + session + "\n" + status + "\n" + VehiclePhysics.status() + "\u001e" + catalogue + "\u001f" + PienzRuntime.buildCatalogSnapshot() + "\u001c" + PienzRuntime.spriteImageSnapshot() + "\u001a" + PienzRuntime.taskSnapshot() + "\u0019" + PlayerRoster.snapshot() + "\u0018" + heartbeat; }
+
+    static boolean available(String action) {
+        var permissions = lastPermissions;
+        return !safetyMode && permissions != null && permissions.reason(action).isEmpty();
     }
 
     public static void update(int requestedFlags, int requestedRange, boolean controlsBlocked, boolean requestedSafetyMode) {
@@ -75,11 +73,12 @@ public final class ExtensionRuntime {
         range = Math.clamp(requestedRange, 1, 30);
         String compatibility = GameCompatibility.failure();
         if (!compatibility.isEmpty()) {
+            lastPermissions = null;
             access = "";
             status = compatibility;
             return;
         }
-        if (!MainThread.isRunning()) { access = ""; status = "游戏主线程尚未就绪"; return; }
+        if (!MainThread.isRunning()) { lastPermissions = null; access = ""; status = "游戏主线程尚未就绪"; return; }
         if (!queued.compareAndSet(false, true)) return;
         try { MainThread.queueInvokeOnMainThread(ExtensionRuntime::run); }
         catch (RuntimeException | LinkageError error) { queued.set(false); status = "提交失败：" + error; }
@@ -89,29 +88,29 @@ public final class ExtensionRuntime {
         try {
             Command command = pending.getAndSet(null);
             IsoPlayer player = IsoPlayer.getInstance();
-            boolean online = GameClient.client;
-            boolean connected = !GameServer.server && (!online || NetworkTools.connected());
-            boolean ready = connected && player != null && !player.isDead() && player.getCell() != null;
+            GameSession mode = GameSession.current();
+            boolean ready = mode.supported() && GameSession.activeLocalPlayer(player);
             var vehicle = ready ? player.getVehicle() : null;
             boolean driver = vehicle != null && vehicle.isDriver(player);
-            var permissions = new ExtensionAccess.State(online, connected, ready,
-                ready && Role.hasCapability(player, Capability.CanModifyBodyStats),
-                ready && Role.hasCapability(player, Capability.ToggleInvisibleHimself), driver,
+            var permissions = new ExtensionAccess.State(mode, ready, mode.permits(Capability.EditItem),
+                mode.permits(Capability.UseMechanicsCheat), driver,
                 driver && vehicle.isEngineRunning() && vehicle.isLocalPhysicSim() &&
-                    vehicle.getVehicleTowing() == null && vehicle.getVehicleTowedBy() == null);
+                    vehicle.getVehicleTowing() == null && vehicle.getVehicleTowedBy() == null, zombie.core.Core.debug);
+            lastPermissions = permissions;
             access = permissions.snapshot();
+            ItemEspRuntime.update(ready ? player : null, mode);
             int effectiveFlags = permissions.filter(flags);
             VehiclePhysics.request((effectiveFlags & 1024) != 0, blocked);
-            session = online ? "会话：联机；修改请求以服务器结果为准" : ready ? "会话：角色已就绪" : "会话：等待角色，可在创建界面编辑";
+            session = "会话：" + mode.label + (ready ? "，角色已就绪" : "，等待角色");
             if (ready && status.equals("等待角色或角色创建界面")) status = "功能已就绪";
-            CreationSkills.maintain(ready);
+            if (mode.supported()) CreationSkills.maintain(ready);
+            else CreationSkills.clear();
             if (CreationSession.observe()) catalogue=CreationSession.active() ? CharacterCreation.execute("refresh","") : "";
-            if (previousPlayer != player || previousConnection != GameClient.connection || !ready) {
-                inventory.restore(); zombies.restore(); GodModeConnection.configureZombiesDontAttack(false);
+            if (previousPlayer != (ready ? player : null) || previousConnection != GameClient.connection) {
+                inventory.restore(); zombies.restore();
                 PienzRuntime.reset();
                 PlayerRoster.reset();
                 VehicleTools.reset();
-                ContainerOperations.cancel();
                 previousPlayer = ready ? player : null; previousConnection = GameClient.connection; previousFlags = -1;
             }
             if (command != null) {
@@ -129,6 +128,8 @@ public final class ExtensionRuntime {
                 } else {
                     if (!ready) throw new IllegalStateException("请先进入存档");
                     if (command.action.equals("pienz_vehicle_select")) status = VehicleTools.select(player);
+                    else if (command.action.equals("pienz_vehicle_key")) status = VehicleTools.spawnKey(player);
+                    else if (command.action.equals("pienz_corpses_loaded")) status = WorldTools.removeLoadedZombieCorpses();
                     else if (command.action.equals("pienz_refill_fluid"))
                         status = "PienZ 液体补充完成：" + InventoryTools.fillFluid(player, command.payload) + " 件物品";
                     else if (command.action.startsWith("vehicle_")) status = VehicleTools.execute(player, command.action);
@@ -139,22 +140,22 @@ public final class ExtensionRuntime {
             }
             if (ready) {
                 int currentFlags = effectiveFlags;
-                GodModeConnection.configureZombiesDontAttack((currentFlags & 32) != 0);
                 long now = System.nanoTime();
                 if (currentFlags != previousFlags || now >= nextMaintenance) {
-                    try { PlayerRoster.update(player); }
+                    try {
+                        PlayerRoster.update(player);
+                    }
                     catch (RuntimeException | LinkageError unavailable) { PlayerRoster.reset(); }
                     inventory.update(player, currentFlags);
                     zombies.update(player, currentFlags, range);
                     VehicleTools.update(player, currentFlags);
+                    if (mode != GameSession.SOLO) PienzRuntime.disableInstantActions();
                     String pienzProgress = safetyMode ? null : PienzRuntime.maintain(player);
                     if (safetyMode) PienzRuntime.disableForSafety();
                     if (pienzProgress != null) status = pienzProgress;
                     previousFlags = currentFlags;
                     nextMaintenance = now + 250_000_000L;
                 }
-                String progress = ContainerOperations.update(player);
-                if (progress != null) status = progress;
             }
         } catch (RuntimeException | LinkageError error) {
             status = "操作失败：" + error.getMessage();

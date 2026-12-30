@@ -1,5 +1,7 @@
 # PzTrainer development handoff
 
+> 本文记录旧版实现。42.23.0 的可用功能、权限和移除项见[功能 Index](FEATURE_INDEX_42_23.md)。
+
 ## Repository layout
 
 - `trainer/src/`: DLL runtime, JNI bridges, features, settings, and UI.

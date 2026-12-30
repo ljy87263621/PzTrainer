@@ -1,4 +1,31 @@
 #include <jni.h>
+#ifdef PZ_PLAYER_HEALTH_TEST
+#include "bridge/jni_game_bridge.hpp"
+#include "bridge/player_health_bridge.hpp"
+
+// Link only player_health_bridge.cpp for the single-argument, isolated health test.
+namespace pztrainer::bridge {
+static thread_local JNIEnv* test_env = nullptr;
+JNIEnv* GetCurrentJniEnvironment() { return test_env; }
+}
+
+extern "C" JNIEXPORT void JNICALL Java_PlayerOverridesJvmTest_checkHealth(
+    JNIEnv* env, jclass, jboolean requested, jboolean available, jboolean enabled) {
+    using namespace pztrainer::bridge;
+    test_env = env;
+    SetInvincibilityEnabled(requested);
+    SetInfiniteHealthEnabled(requested);
+    UpdatePlayerHealthBridge();
+    test_env = nullptr;
+    const auto& status = GetPlayerHealthStatus();
+    if (status.invincibility_available != (available == JNI_TRUE) ||
+        status.invincibility_enabled != (enabled == JNI_TRUE) ||
+        (status.session_mode != PlayerHealthSessionMode::Local &&
+         (status.infinite_health_available || status.infinite_health_enabled))) {
+        env->ThrowNew(env->FindClass("java/lang/AssertionError"), status.invincibility_message.c_str());
+    }
+}
+#else
 #include <cstdlib>
 #include <filesystem>
 #include <string>
@@ -26,3 +53,4 @@ extern "C" JNIEXPORT jstring JNICALL Java_PlayerOverridesJvmTest_install(JNIEnv*
     if (helper) { env->DeleteLocalRef(helper); error.clear(); }
     return env->NewStringUTF(error.c_str());
 }
+#endif

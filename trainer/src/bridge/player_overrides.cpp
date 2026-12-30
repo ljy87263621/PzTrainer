@@ -4,15 +4,16 @@
 #include <atomic>
 #include <chrono>
 #include <cstring>
+#include <iterator>
 #include "bridge/lua_ui_bridge.hpp"
 #include "runtime/lua_bridge_resource.hpp"
 
 namespace pztrainer::bridge {
 namespace {
 constexpr const char* kClasses[]{"zombie/characters/IsoGameCharacter", "zombie/inventory/ItemContainer",
-    "zombie/network/packets/connection/ConnectPacket", "zombie/network/packets/connection/ConnectedPacket",
-    "zombie/network/packets/ExtraInfoPacket", "zombie/network/GameClient",
-    "zombie/core/raknet/VoiceManager"};
+    "zombie/network/GameClient", "zombie/core/raknet/VoiceManager"};
+constexpr int kClassCount = static_cast<int>(std::size(kClasses));
+constexpr int kAllTransformed = (1 << kClassCount) - 1;
 jvmtiEnv* g_tool = nullptr;
 jclass g_transformer = nullptr;
 jmethodID g_transform = nullptr;
@@ -24,8 +25,8 @@ void JNICALL Transform(jvmtiEnv* tool, JNIEnv* env, jclass type, jobject, const 
     jobject, jint size, const unsigned char* bytes, jint* new_size, unsigned char** new_bytes) {
     if (!type || !name || !g_transformer) return;
     int index = 0;
-    while (index < 7 && std::strcmp(name, kClasses[index]) != 0) ++index;
-    if (index == 7 || env->PushLocalFrame(8) != JNI_OK) return;
+    while (index < kClassCount && std::strcmp(name, kClasses[index]) != 0) ++index;
+    if (index == kClassCount || env->PushLocalFrame(8) != JNI_OK) return;
     jbyteArray input = env->NewByteArray(size);
     if (input) env->SetByteArrayRegion(input, 0, size, reinterpret_cast<const jbyte*>(bytes));
     auto output = input && !env->ExceptionCheck() ? static_cast<jbyteArray>(
@@ -49,7 +50,7 @@ bool Initialize(JNIEnv* env, std::string& error) {
     if (g_ready) return true;
     if (std::chrono::steady_clock::now() < g_retry) return false;
     g_retry = std::chrono::steady_clock::now() + std::chrono::seconds(2);
-    error = "玩家联机接口尚未就绪";
+    error = "玩家接口尚未就绪";
     if (!g_tool) {
         JavaVM* vm = nullptr;
         if (env->GetJavaVM(&vm) != JNI_OK || vm->GetEnv(reinterpret_cast<void**>(&g_tool), JVMTI_VERSION_1_2) != JNI_OK) {
@@ -62,7 +63,7 @@ bool Initialize(JNIEnv* env, std::string& error) {
         if (g_tool->AddCapabilities(&capabilities) != JVMTI_ERROR_NONE || jar.empty()
             || g_tool->AddToSystemClassLoaderSearch(jar.u8string().c_str()) != JVMTI_ERROR_NONE) {
             g_tool->DisposeEnvironment(); g_tool = nullptr;
-            error = "无法初始化玩家联机接口加载器"; return false;
+            error = "无法初始化玩家接口加载器"; return false;
         }
     }
     if (!g_transformer) {
@@ -77,16 +78,17 @@ bool Initialize(JNIEnv* env, std::string& error) {
     jvmtiEventCallbacks callbacks{}; callbacks.ClassFileLoadHook = Transform;
     if (g_tool->SetEventCallbacks(&callbacks, sizeof(callbacks)) != JVMTI_ERROR_NONE
         || g_tool->SetEventNotificationMode(JVMTI_ENABLE, JVMTI_EVENT_CLASS_FILE_LOAD_HOOK, nullptr) != JVMTI_ERROR_NONE) return false;
-    jclass classes[7]{};
+    jclass classes[kClassCount]{};
     bool loaded = true;
-    for (int i = 0; i < 7; ++i) {
+    for (int i = 0; i < kClassCount; ++i) {
         std::string name(kClasses[i]);
         for (char& c : name) if (c == '/') c = '.';
         classes[i] = LoadEmbeddedJavaClass(env, name.c_str(), error);
         loaded = loaded && classes[i] != nullptr;
     }
     g_transformed.store(0);
-    g_ready = loaded && g_tool->RetransformClasses(7, classes) == JVMTI_ERROR_NONE && g_transformed.load() == 127;
+    g_ready = loaded && g_tool->RetransformClasses(kClassCount, classes) == JVMTI_ERROR_NONE
+        && g_transformed.load() == kAllTransformed;
     for (jclass type : classes) if (type) env->DeleteLocalRef(type);
     g_tool->SetEventNotificationMode(JVMTI_DISABLE, JVMTI_EVENT_CLASS_FILE_LOAD_HOOK, nullptr);
     if (!g_ready) error = "当前游戏版本的玩家接口校验失败";

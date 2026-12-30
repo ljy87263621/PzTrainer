@@ -1,8 +1,12 @@
-param([string] $MsvcWrapper = 'D:\Develope\Tools\CodexToolchain\codex-msvc.cmd')
+param(
+    [string] $MsvcWrapper = 'D:\Develope\Tools\CodexToolchain\codex-msvc.cmd',
+    [string] $OutputDirectory
+)
 
 $ErrorActionPreference = 'Stop'
 $projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
-$buildPath = Join-Path $projectRoot 'obj\item-quantity-layout-test'
+if (-not $OutputDirectory) { $OutputDirectory = Join-Path $projectRoot 'obj\item-quantity-layout-test' }
+$buildPath = [IO.Path]::GetFullPath($OutputDirectory)
 New-Item -ItemType Directory -Path $buildPath -Force | Out-Null
 $sources = @(
     'trainer/tests/item_quantity_layout_test.cpp',
@@ -17,7 +21,6 @@ $sources = @(
     'trainer/src/ui/controls/action_controls.cpp',
     'trainer/src/ui/item_generator.cpp',
     'trainer/src/ui/item_generator_text.cpp',
-    'trainer/src/ui/corpse_payload_panel.cpp',
     'trainer/src/settings/localization.cpp'
 )
 $arguments = @('/nologo', '/std:c++17', '/EHsc', '/utf-8', '/MD', '/O1', '/Gy',

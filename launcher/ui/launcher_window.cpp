@@ -1048,7 +1048,7 @@ private:
         FillRect(D2D1::RectF(0.0f, 114.0f, kDesignWidth, 115.0f), WithAlpha(theme::Border, progress));
 
         DrawLabelValue(text.branch, text.branch_value, 50.0f, 142.0f, progress);
-        DrawLabelValue(text.target, L"Build 42.22.2", 50.0f, 174.0f, progress);
+        DrawLabelValue(text.target, L"Build 42.23.0", 50.0f, 174.0f, progress);
         DrawLabelValue(text.menu, L"Insert", 50.0f, 206.0f, progress);
 
         DrawText(

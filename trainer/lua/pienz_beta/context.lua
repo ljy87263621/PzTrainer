@@ -2,12 +2,12 @@ local M={}
 function M.new(app)
     local m={enabled=false,generation=0,menus=setmetatable({},{__mode='k'})}
     function m:setEnabled(value) self.enabled=value==true;if not self.enabled then self.generation=self.generation+1 end end
-    function m:ticket(fn)
+    function m:ticket(feature,fn)
         local epoch=app.engine.epoch;local actor=app.engine.session.player;local generation=self.generation;local used=false
         return function()
             if used then return end;used=true;app.engine:observe()
             if not m.enabled or epoch~=app.engine.epoch or actor~=app.engine.session.player or generation~=m.generation then return end
-            fn(epoch)
+            if app.host:permission(feature) then fn(epoch) end
         end
     end
     function m:submenu(menu,label)
@@ -18,7 +18,7 @@ function M.new(app)
     function m:inventory(playerNum,menu,items)
         if not self.enabled then return end
         app.engine:observe();self.generation=self.generation+1
-        if not app.engine.session.ready or (app.host.contextPlayer and not app.host:contextPlayer(playerNum)) then return end
+        if not app.host:permission('fluids') or (app.host.contextPlayer and not app.host:contextPlayer(playerNum)) then return end
         local actual=app.host:contextItems(items);if #actual<1 or #actual>256 then return end
         local requested={};for _,item in ipairs(actual) do requested[item]=true end
         local rows=app.fluids:refresh();if not rows then return end
@@ -36,14 +36,13 @@ function M.new(app)
         if #tokens~=#actual or #tokens==0 then return end
         local sub=self:submenu(menu,'PZSA · 所选容器补液');if not sub then return end
         for _,choice in ipairs(choices) do if counts[choice.id]==#tokens then
-            local id=choice.id;local option=sub:addOption(choice.label,nil,self:ticket(function(epoch) app.fluids:submit(tokens,id,epoch) end))
-            option.notAvailable=not app.host:permission('fluids')
+            local id=choice.id;sub:addOption(choice.label,nil,self:ticket('fluids',function(epoch) app.fluids:submit(tokens,id,epoch) end))
         end end
     end
     function m:world(playerNum,menu,objects,test)
         if test or not self.enabled then return end
         app.engine:observe();self.generation=self.generation+1
-        if not app.engine.session.ready or not app.host:contextPlayer(playerNum) then return end
+        if not app.host:permission('vehicle') or not app.host:contextPlayer(playerNum) then return end
         app.vehicles:refresh();app.host:refreshProjection()
         local x,y=app.host:contextMouse();local best,score
         for _,row in ipairs(app.vehicles:markers()) do
@@ -54,7 +53,7 @@ function M.new(app)
         local token=best.token;local sub=self:submenu(menu,'PZSA · 车辆 #'..best.id);if not sub then return end
         for _,entry in ipairs({{'维修','repair'},{'补油','fuel'},{'启动','start'}}) do
             local action=entry[2]
-            sub:addOption(entry[1],nil,self:ticket(function(epoch)
+            sub:addOption(entry[1],nil,self:ticket('vehicle',function(epoch)
                 if app.vehicles:select(token) then app.vehicles:submit(action,epoch) end
             end))
         end

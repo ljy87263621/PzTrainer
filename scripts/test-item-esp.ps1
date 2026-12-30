@@ -6,7 +6,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 if (-not $GameRoot -or -not $JdkRoot) { throw 'Set PZ_GAME_ROOT and PZ_JDK_ROOT, or pass -GameRoot and -JdkRoot.' }
-if (-not $ScriptPath) { $ScriptPath = Join-Path $repoRoot 'trainer\lua\examples\item_esp.lua' }
+if (-not $ScriptPath) { $ScriptPath = Join-Path $repoRoot 'trainer\src\java\pztrainer\extensions\item_esp.lua' }
 $ScriptPath = (Resolve-Path -LiteralPath $ScriptPath).Path
 $gameJar = Join-Path $GameRoot 'projectzomboid.jar'
 $output = Join-Path $repoRoot 'obj\item-esp-tests'

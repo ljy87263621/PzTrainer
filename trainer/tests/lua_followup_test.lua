@@ -61,7 +61,13 @@ if selected('VehicleExtras') then
     h.occupied=true;check(v:submit('remove',e.epoch,true)<0,'occupied vehicle cannot be removed')
     h.occupied=false;check(v:submit('remove',e.epoch,false)<0,'vehicle removal requires explicit confirmation')
     h.s.online=true;e:tick();target.epoch=e.epoch
-    v:submit('remove',e.epoch,true);e:tick();eq(e:snapshot().phase,'SUBMITTED_UNCONFIRMED','local disappearance is not server confirmation')
+    for _,action in ipairs({'key','remove','restore'}) do
+        eq(v:submit(action,e.epoch,true),-4,'multiplayer rejects '..action)
+    end
+    e:tick();eq(h.writes,1,'online vehicle requests are never queued')
+    h.s.online=false;e:tick();target.epoch=e.epoch
+    check(v:submit('remove',e.epoch,true)>0,'confirmed local removal accepted')
+    e:tick();eq(e:snapshot().phase,'SUCCEEDED','local removal observed')
 end
 if selected('Corpses') then
     local h,e=fixture();local corpse={valid=true};local steps=0
@@ -97,6 +103,11 @@ if selected('Context') then
     fn();fn();eq(h.writes,1,'menu ticket can only be consumed once')
     c:inventory(0,menu,{selectedItem});fn=callbacks[#callbacks].fn
     h.s.player={};e:tick();fn();eq(h.writes,1,'stale menu actor rejected')
+    c:inventory(0,menu,{selectedItem});fn=callbacks[#callbacks].fn;h.allowed=false
+    fn();eq(h.writes,1,'permission loss invalidates the menu callback')
+    local count=#callbacks
+    c:inventory(0,menu,{selectedItem});c:world(0,menu,{},false)
+    eq(#callbacks,count,'no disabled menu entries are installed')
     c:close();fn();eq(h.writes,1,'unloaded menu callback inert')
 end
 if selected('Building') then
@@ -160,6 +171,9 @@ if selected('Fishing') then
     check(f:submit(row.token,1,100,e.epoch)>0,'actual fishing assistance explicitly queued')
     eq(payload.config,config,'fishing task keeps exact current definition identity')
     f:refresh();check(f:submit(row.token,1,100,e.epoch)<0,'fish catalog generation invalidates old token')
+    h.s.online=true;e:tick()
+    eq(#f:refresh(),0,'multiplayer has no actionable fish catalog')
+    eq(f:submit(row.token,1,100,e.epoch),-4,'multiplayer rejects direct fishing submission')
 end
 if selected('Operations') then
     local h,e=fixture();local releases=0;local phase,same
@@ -184,7 +198,7 @@ if selected('Reload') then
     r:close();check(r:submit(e.epoch)<0,'unloaded reload intent is inert')
 end
 if selected('Fishing') then
-    local saved={require=require,Fishing=Fishing,getPlayer=getPlayer,getCell=getCell,isClient=isClient,isMultiplayer=isMultiplayer,
+    local saved={require=require,Fishing=Fishing,getPlayer=getPlayer,getCell=getCell,
         ItemTag=ItemTag,PZSA_COMPAT=PZSA_COMPAT,ISPickupFishAction=ISPickupFishAction,ZombRand=ZombRand}
     require=function() end
     local h,e=fixture();h.s.online=true;local p=h.s.player;local rod={};local square={}
@@ -198,36 +212,42 @@ if selected('Fishing') then
     local config={itemType='Base.Fish',minLength=10,maxLength=20,trophyLength=100,
         fishesSizeData={{size='Small',length=10,weight=0.1},{size='Medium',length=20,weight=1}}}
     local item={getID=function() return 42 end,getFullType=function() return 'Base.Fish' end};local owned=false;local captured
-    local actual={getID=item.getID,getFullType=item.getFullType}
-    function p:getInventory() return {getItemWithID=function() return owned and actual or nil end} end
     Fishing={fishes={config},ManagerInstances={[0]={player=p,fishingRod=r}},Utils={isWaterCoords=function() return true end},
         Fish={new=function() return {createFish=function(self,c) captured=c;self.data=c:getFishSizeData(1,1,1);return item end} end}}
     getPlayer=function() return p end;getCell=function() return {getGridSquare=function() return square end} end
-    isClient=function() return true end;isMultiplayer=function() return false end;ItemTag={FISHING_ROD='rod'};ZombRand=function() return 0 end
-    local sends,pickups,closes=0,0,0
-    PZSA_COMPAT=function(command,args)
-        if command=='fish_link' then return {} elseif command=='fish_status' then return 'Accept'
-        elseif command=='fish_send' then sends=sends+1;return true elseif command=='fish_close' then closes=closes+1 end
-    end
-    function h:owned(value) return value==rod or value==actual and owned end
+    ItemTag={FISHING_ROD='rod'};ZombRand=function() return 0 end
+    local pickups=0
+    PZSA_COMPAT=function() error('local fishing requires no bridge calls') end
+    function h:owned(value) return value==rod or value==item and owned end
     function h:queueIdle() return true end
     function h:trackAction(action,observe) pickups=pickups+1;return {poll=function() return {done=owned,observed=observe(),waiting=not owned} end,release=function() end} end
     ISPickupFishAction={new=function() return {} end};h.operationHandlers={};Modules.host_fishing.attach(h)
+    check(not h:fishingReady(),'multiplayer never has a local fishing context')
+    local request={config=config,id='Base.Fish',min=20,max=20}
+    check(not pcall(h.operationHandlers.fishing,request),'direct multiplayer handler rejected')
+    h.s.online=false
     local manager=Fishing.ManagerInstances[0];manager.fishingRod=nil
     check(not h:fishingReady(),'idle manager without rod does not throw or appear ready')
     manager.fishingRod=r
     check(h:fishingReady(),'current original bobber with owned rod/hook/lure is required')
-    local handle=h.operationHandlers.fishing({config=config,id='Base.Fish',min=20,max=20})
-    handle.poll();handle.poll();eq(sends,1,'fish update is single-use while waiting for echo')
-    eq(pickups,0,'pickup never precedes server fish echo')
-    check(captured~=config and captured.trophyLength==nil and config.trophyLength==100,'size selection leaves original definition intact')
-    local fake={getID=function() return 99 end,getFullType=function() return 'Base.Fish' end}
-    h:fishingUpdate({player=p,UpdateFish=true,fishItem=fake});handle.poll();eq(pickups,0,'wrong fish identity rejected')
-    b.fish={fishItem=item};h:fishingUpdate({player=p,UpdateFish=true,fishItem=item});handle.poll()
-    eq(pickups,1,'matching echo unlocks one original pickup')
+    local handle=h.operationHandlers.fishing(request)
+    h.s.online=true
+    check(not pcall(handle.poll) and b.fish==nil,'changing session before the first poll prevents creation')
+    h.s.online=false
+    handle=h.operationHandlers.fishing(request)
+    handle.poll()
+    check(b.fish.fishItem==item and b.fish.data.length==20 and b.catchFishStarted,'local bobber receives chosen size')
+    check(captured~=config and captured.trophyLength==nil and config.trophyLength==100,'original definition stays intact')
+    b.fish={fishItem={}}
+    check(handle.poll().rejected and pickups==0,'a different catch cannot be picked up')
+    handle.release('FAILED',true)
+    b.fish=nil
+    handle=h.operationHandlers.fishing(request)
+    handle.poll();handle.poll();handle.poll()
+    eq(pickups,1,'one original pickup per catch')
     r.bobber=nil;check(handle.valid(),'original pickup may destroy its own bobber')
-    owned=true;check(handle.poll().observed,'server inventory copy is observed by item ID and type')
-    handle.release('SUCCEEDED',true);eq(closes,1,'fishing ticket released');eq(h.fishingPending,nil,'pending callback ownership cleared')
+    owned=true;check(handle.poll().observed,'local catch in inventory is observed')
+    handle.release('SUCCEEDED',true)
     for key,value in pairs(saved) do _G[key]=value end
 end
 assert(checks>0,'No implemented tests for '..suite)

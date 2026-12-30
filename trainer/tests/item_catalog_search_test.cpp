@@ -24,16 +24,15 @@ int main() {
     assert(ItemCatalogMatchesSearch(ordinary,""));
     assert(!ItemCatalogMatchesSearch(ordinary,"隔板"));
     assert(MoveableSearchTerms("Chair","椅子").find("隔板")==std::string::npos);
-    for(int index=0;index<=static_cast<int>(ItemSpawnMethod::MediaPayload);++index) {
-        const auto method=static_cast<ItemSpawnMethod>(index);
-        const bool furniture_supported=method==ItemSpawnMethod::Game || method==ItemSpawnMethod::CorpsePayload ||
-            method==ItemSpawnMethod::LightPayload || method==ItemSpawnMethod::MediaPayload;
-        const bool media_supported=method==ItemSpawnMethod::Game || method==ItemSpawnMethod::CorpsePayload || method==ItemSpawnMethod::MediaPayload;
-        assert(PreparedItemSupportsMethod(divider.full_type,method)==furniture_supported);
-        assert(PreparedItemSupportsMethod("RecordedMedia:programme",method)==media_supported);
-        assert(PreparedItemSupportsMethod("Base.VHS_Retail",method)==media_supported);
-        assert(PreparedItemSupportsMethod("Base.VHS_Home",method)==media_supported);
-        assert(PreparedItemSupportsMethod("Base.Disc_Retail",method)==media_supported);
-        assert(PreparedItemSupportsMethod("Base.Axe",method));
+    for (const std::string key : {divider.full_type, std::string("RecordedMedia:programme"),
+             std::string("Base.VHS_Retail"), std::string("Base.VHS_Home"),
+             std::string("Base.Disc_Retail"), ordinary.full_type}) {
+        assert(PreparedItemSupportsMethod(key, ItemSpawnMethod::Game));
+        for (int index = 1; index <= 11; ++index) {
+            const auto removed = static_cast<ItemSpawnMethod>(index);
+            assert(!PreparedItemSupportsMethod(key, removed));
+            assert(ItemSpawnMethodMask(removed) == 0);
+        }
     }
+    assert(!PreparedItemSupportsMethod("", ItemSpawnMethod::Game));
 }

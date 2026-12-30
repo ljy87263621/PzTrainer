@@ -1,0 +1,8 @@
+# The SDK checksums cover the exact manifest and archive bytes.
+SDK/game-api-manifest.json -text
+SDK/sdk-baseline.json -text
+SDK/baselines/**/game-api-manifest.json -text
+SDK/baselines/**/sdk-baseline.json -text
+
+# Java bridge resources must match the checked-in Lua sources byte for byte.
+trainer/src/java/pztrainer/extensions/*.lua text eol=lf

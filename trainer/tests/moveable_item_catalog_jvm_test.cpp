@@ -28,14 +28,13 @@ int wmain(int argc,wchar_t** argv) {
     for(const auto& entry:catalog) if(entry.full_type=="Moveables.location_business_office_generic_01_18") {
         found=true;assert(entry.category=="Furniture");assert(ItemCatalogMatchesSearch(entry,"隔板"));
         assert(entry.display_name.find("[E]")!=std::string::npos);
-        assert(entry.spawn_method_mask==(ItemSpawnMethodMask(ItemSpawnMethod::Game) |
-            ItemSpawnMethodMask(ItemSpawnMethod::CorpsePayload) |
-            ItemSpawnMethodMask(ItemSpawnMethod::LightPayload) |
-            ItemSpawnMethodMask(ItemSpawnMethod::MediaPayload)));
+        assert(entry.spawn_method_mask == ItemSpawnMethodMask(ItemSpawnMethod::Game));
     }
     assert(found && AppendMoveableItemCatalog(env,catalog,error)==0 && catalog.size()==3);
     auto load=env->GetStaticMethodID(fixture,"loadActualTiles","(Ljava/lang/String;)V");assert(load);
-    std::string tile_file=(game/L"media/newtiledefinitions.tiles").u8string();
+    auto tiles = game / L"media/tile_definitions/newtiledefinitions.tiles";
+    if (!std::filesystem::exists(tiles)) tiles = game / L"media/newtiledefinitions.tiles";
+    std::string tile_file = tiles.u8string();
     jstring file=env->NewStringUTF(tile_file.c_str());env->CallStaticVoidMethod(fixture,load,file);
     if(env->ExceptionCheck()) { env->ExceptionDescribe();return 1; }
     catalog.clear();count=AppendMoveableItemCatalog(env,catalog,error);

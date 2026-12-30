@@ -13,27 +13,20 @@ enum class ItemSpawnDestination {
 
 enum class ItemSpawnMethod {
     Game,
-    VariantTransform,
-    TrapAnimalFood,
-    ExplosiveTrapWeapon,
-    WeaponAmmoExtract,
-    WeaponMagazineExtract,
-    WeaponPartDetach,
-    PalletItemExtract,
-    CorpsePayload,
-    LightPayload,
-    MediaPayload,
 };
 
 enum class ItemSessionMode {
     Unknown,
+    NoPlayer,
+    NoInventory,
+    NoSquare,
     Local,
     MultiplayerClient,
     DedicatedServer,
 };
 
 constexpr std::uint32_t ItemSpawnMethodMask(ItemSpawnMethod method) {
-    return 1u << static_cast<unsigned int>(method);
+    return method == ItemSpawnMethod::Game ? 1u : 0u;
 }
 
 struct ItemCatalogEntry {
@@ -54,27 +47,22 @@ struct ItemCatalogEntry {
 
 struct ItemSpawnResult {
     bool attempted = false;
+    bool pending = false;
     bool succeeded = false;
     int created_count = 0;
     std::string message;
 };
 
-struct ItemSpawnBatchEntry {
-    std::string full_type;
-    int quantity = 1;
-};
-
 bool RefreshItemCatalog();
 bool ForceRefreshItemCatalog();
 void UpdateItemBridge();
-ItemSessionMode GetItemSessionMode();
+ItemSessionMode GetItemSessionMode(ItemSpawnDestination destination = ItemSpawnDestination::Backpack);
+const char* ItemSpawnBlockReason(ItemSessionMode mode);
 const std::vector<ItemCatalogEntry>& GetItemCatalog();
 const std::string& GetItemCatalogStatus();
 const ItemSpawnResult& GetLastItemSpawnResult();
 const ItemSpawnResult& SpawnItem(const std::string& full_type, int quantity,
                                  ItemSpawnDestination destination,
                                  ItemSpawnMethod method);
-const ItemSpawnResult& SpawnCorpsePayloadBatch(
-    const std::vector<ItemSpawnBatchEntry>& items);
 
 }  // namespace pztrainer::bridge

@@ -6,6 +6,7 @@
 #include <string>
 
 #include "bridge/jni_game_bridge.hpp"
+#include "bridge/local_player_access.hpp"
 
 namespace pztrainer::bridge {
 namespace {
@@ -14,12 +15,10 @@ struct Bindings {
     bool ready = false;
     jclass sandbox_options = nullptr;
     jclass boolean_option = nullptr;
-    jclass iso_player = nullptr;
     jmethodID get_sandbox_options = nullptr;
     jfieldID multi_hit_zombies = nullptr;
     jmethodID get_value = nullptr;
     jmethodID set_value = nullptr;
-    jmethodID get_player = nullptr;
 };
 
 Bindings g_bindings;
@@ -66,9 +65,8 @@ bool Initialize(JNIEnv* env) {
     g_bindings.sandbox_options = LoadGlobalClass(env, "zombie/SandboxOptions");
     g_bindings.boolean_option = LoadGlobalClass(
         env, "zombie/SandboxOptions$BooleanSandboxOption");
-    g_bindings.iso_player = LoadGlobalClass(env, "zombie/characters/IsoPlayer");
     if (g_bindings.sandbox_options == nullptr ||
-        g_bindings.boolean_option == nullptr || g_bindings.iso_player == nullptr) {
+        g_bindings.boolean_option == nullptr) {
         return false;
     }
     g_bindings.get_sandbox_options = env->GetStaticMethodID(
@@ -80,13 +78,10 @@ bool Initialize(JNIEnv* env) {
         g_bindings.boolean_option, "getValue", "()Z");
     g_bindings.set_value = env->GetMethodID(
         g_bindings.boolean_option, "setValue", "(Z)V");
-    g_bindings.get_player = env->GetStaticMethodID(
-        g_bindings.iso_player, "getInstance", "()Lzombie/characters/IsoPlayer;");
     g_bindings.ready = !ClearException(env) &&
         g_bindings.get_sandbox_options != nullptr &&
         g_bindings.multi_hit_zombies != nullptr &&
-        g_bindings.get_value != nullptr && g_bindings.set_value != nullptr &&
-        g_bindings.get_player != nullptr;
+        g_bindings.get_value != nullptr && g_bindings.set_value != nullptr;
     return g_bindings.ready;
 }
 
@@ -104,13 +99,12 @@ void UpdateMultiHitBridge() {
     }
     g_status.initialized = true;
 
-    jobject player = env->CallStaticObjectMethod(
-        g_bindings.iso_player, g_bindings.get_player);
-    if (player == nullptr || ClearException(env)) {
-        if (player != nullptr) env->DeleteLocalRef(player);
+    jobject player = AcquireSinglePlayerForWrite(env, g_status.message);
+    if (!player) {
+        g_original_captured = false;
+        g_status.enabled = false;
         g_status.player_ready = false;
         g_status.applied = false;
-        g_status.message = "等待进入存档并创建玩家";
         return;
     }
     g_status.player_ready = true;

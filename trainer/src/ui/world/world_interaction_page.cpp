@@ -25,7 +25,7 @@ void DrawZombies() {
     extensions::BeginAvailable("flag:128");
     controls::IntegerRow("击杀半径", &bridge::GetExtensionOptions().kill_range, 1, 30);
     extensions::EndAvailable();
-    controls::Hint("半径为 30 时检查全部已加载僵尸；联机只处理本机拥有模拟权的僵尸。关闭 AI 开关后恢复原属性。");
+    controls::Hint("仅在单机存档生效。半径为 30 时检查全部已加载僵尸。关闭 AI 开关后恢复原属性。");
     components::EndCard();
 }
 void DrawCleanup(int radius, bool destructive) {

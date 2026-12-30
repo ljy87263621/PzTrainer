@@ -39,7 +39,7 @@ function M.new(host,engine,operations)
     end
     function b:favorite(token)
         engine:observe();local r=self.records[token]
-        if not r or r.epoch~=engine.epoch or not host:buildingValid(r) then return false end
+        if not r or r.epoch~=engine.epoch or not host:permission('building') or not host:buildingValid(r) then return false end
         for _,row in ipairs(self.entries) do if row.token==token then
             row.favorite=not row.favorite;host:saveBuildingFavorite(r.key,row.favorite);return true
         end end

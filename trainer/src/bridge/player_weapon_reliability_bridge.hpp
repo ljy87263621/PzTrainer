@@ -16,7 +16,6 @@ struct PlayerWeaponReliabilityStatus {
     bool jammed = false;
     float original_jam_chance = 0.0f;
     std::uint64_t unjam_count = 0;
-    std::uint64_t server_sync_count = 0;
     std::string message = "等待玩家对象";
 };
 

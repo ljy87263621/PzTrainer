@@ -51,6 +51,7 @@ function M.attach(h)
     function h:transferValid(r,c)
         return r.item:getID()==r.id and r.item:getContainer()==r.parent and self:reachableContainer(r.container) and
             self:reachableContainer(c.container) and r.container~=c.container and member(r.container:getItems(),r.item) and
+            (self:session().online or not r.item:isFavorite() or c.container:isInCharacterInventory(getPlayer())) and
             c.container:isItemAllowed(r.item) and c.container:hasRoomFor(getPlayer(),r.item) and
             isItemTransactionConsistent(r.item,r.container,c.container,nil,getPlayer())
     end
@@ -74,7 +75,23 @@ function M.attach(h)
             if not h:transferValid(r,payload.destination) then return {rejected=true,reason='TRANSFER_TARGET_CHANGED'} end
             local dst=payload.destination.container
             local action=ISInventoryTransferAction:new(p,r.item,r.container,dst)
-            current=h:trackAction(action,function() return r.item:getID()==r.id and r.item:getContainer()==dst and member(dst:getItems(),r.item) end,
+            local replacement
+            if not h:session().online and r.item:getType()=='CandleLit' then
+                -- A completion callback also prevents merging another transfer into this action.
+                action:setOnComplete(function()
+                    local item=action.item
+                    if item and item~=r.item and item:getFullType()=='Base.Candle' then
+                        replacement=item
+                    end
+                end)
+            end
+            current=h:trackAction(action,function()
+                if replacement then
+                    return not member(r.container:getItems(),r.item) and not member(dst:getItems(),r.item) and
+                        replacement:getContainer()==dst and member(dst:getItems(),replacement)
+                end
+                return r.item:getID()==r.id and r.item:getContainer()==dst and member(dst:getItems(),r.item)
+            end,
                 function() return getPlayer()==p and h:reachableContainer(dst) end,'items')
             handle.submitted=true
             return {waiting=true,submitted=true,submittedCount=index,observedCount=complete,total=#payload.items}
@@ -127,6 +144,7 @@ function M.attach(h)
         local p=getPlayer();local gun=p:getPrimaryHandItem()
         assert(gun and instanceof(gun,'HandWeapon') and gun:isRanged() and h:owned(gun),'NO_OWNED_FIREARM')
         local id=gun:getID();local before=gun:getCurrentAmmoCount();local beforeChamber=gun:isRoundChambered()
+        local localReload=not h:session().online
         ISReloadWeaponAction.BeginAutomaticReload(p,gun)
         local queue=h:queue();local owned={};for _,a in ipairs(queue.queue) do owned[#owned+1]=a end
         assert(#owned>0,'NO_RELOAD_ACTION')
@@ -134,6 +152,16 @@ function M.attach(h)
             poll=function()
                 for _,action in ipairs(owned) do
                     if queue:indexOf(action)>=0 then return {waiting=true,detail='执行原版弹匣/装填动作'} end
+                end
+                -- ReloadBestMagazine queues the insert after ejection. Insertion can then queue a rack.
+                -- Only observe follow-ups; cancellation owns just the initial actions.
+                if localReload then
+                    for _,action in ipairs(queue.queue) do
+                        if action.gun==gun and (action.Type=='ISInsertMagazine' or
+                            action.Type=='ISRackFirearm' or action.Type=='ISChamberRound') then
+                            return {waiting=true,detail='等待原版装匣和上膛动作完成'}
+                        end
+                    end
                 end
                 return {done=true,observed=gun:getCurrentAmmoCount()>before or (not beforeChamber and gun:isRoundChambered())}
             end,release=function(phase,same)

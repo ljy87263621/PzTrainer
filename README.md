@@ -1,8 +1,14 @@
 # PzTrainer
 
-Current Stable version: **v1.0.1 Hotfix1**, promoted from v1.0.1 beta1 with furniture and named VHS/CD routing fixes. `main` is the Stable line; `beta` remains the default development line. This promotion reuses the verified VMProtect-processed beta1 Trainer DLL and updates Launcher version/channel labels. No GitHub Release/tag is created. See [prepared item routes](docs/PREPARED_ITEM_ROUTES.md) and [VMP handoff](docs/VMP_HANDOFF.md).
+**beta · Project Zomboid 42.23.0 · Steam build 27379912**
 
-PzTrainer is a Windows x64 Project Zomboid assistance DLL and its companion launcher. It supports single-player features and explicitly permission-gated multiplayer client paths; server-authoritative actions report their actual submitted/observed/confirmed state. The launcher starts the Steam game when needed and embeds the exact trainer DLL produced by the same build.
+[功能 Index（含移除及拒绝修复项）](docs/FEATURE_INDEX_42_23.md) · [内置物品 ESP](docs/ITEM_ESP.md) · [SDK 与历史归档](SDK/README.md) · [本机验证](docs/LOCAL_SDK.md)
+
+物品 ESP 位于 **视觉 → 物品 ESP**，默认关闭。原生页面内置 Lua，无需手动加载旧示例。单机、游戏内主持和独立服管理员的可用操作分开列在功能 Index 中。
+
+PzTrainer is a Windows x64 Project Zomboid assistance DLL and its companion launcher. The `beta` branch targets single-player, game-hosted co-op and dedicated-server administrators with game-granted capabilities. For current limitations and the scope of live testing see the [feature index](docs/FEATURE_INDEX_42_23.md).
+
+`main` remains on **v1.0.1 Hotfix1**. The [Hotfix1 item routes](docs/PREPARED_ITEM_ROUTES.md), [VMP handoff](docs/VMP_HANDOFF.md) and [release history](docs/RELEASE.md) describe earlier builds. A beta source update does not publish a release.
 
 This repository is organized as one build unit:
 
@@ -17,17 +23,21 @@ This repository is organized as one build unit:
 - PowerShell 5+
 - VMProtect is optional for the default build. Set `VMP_ROOT` or pass `-VmProtectRoot` only when building protected markers.
 
-From the repository root, run:
+- JDK 25, Python 3.10+ with `pefile`, and the matching local game installation
+- The local MSVC wrapper configured in the build script
+
+Set `PZ_GAME_ROOT` and `PZ_JDK_ROOT` as described in [local SDK setup](docs/LOCAL_SDK.md). Run the following from the repository root.
 
 ```powershell
-.\scripts\build-portable-release.ps1 -Version '1.0.2-beta.1'
+.\scripts\check-local-sdk.ps1
+python SDK/tools/verify_sdk_archive.py --history
+.\scripts\test-pienz-compatible.ps1
+.\scripts\build-pienz-compatible.ps1
 ```
 
-The script builds the trainer first, builds the launcher with that DLL embedded as a resource, writes SHA-256 sums, and produces a portable ZIP under `artifacts\`.
+The development build writes to `artifacts\beta-27379912\`. It checks the selected Java and Lua resources against the game API and verifies the embedded Java archives and DLL. It leaves earlier protected artifacts untouched.
 
-The command above is an example of an explicit future Beta package version, not a published version. Rebuilding Trainer requires a new VMProtect pass: use `scripts/build-vmp-marker.ps1 -Version '1.0.1-hotfix.1' -DisplayName 'v1.0.1 Hotfix1' -VmProtectRoot '<SDK root>'` for a fresh input, then return the processed DLL before building Launcher. For this version-only promotion, reuse the already verified beta1 protected DLL without rebuilding Trainer. The ordinary portable script refuses marker-enabled packaging.
-
-The beta.9 portable package uses the marker-disabled build with the static MSVC runtime. Its launcher embeds the matching DLL and Java helpers; end users do not need Visual Studio, a separate VC runtime, JDK, or the VMProtect SDK. A compatible Project Zomboid installation is required. Earlier beta.2 protection details remain documented in [docs/RELEASE.md](docs/RELEASE.md).
+## Rendering
 
 The trainer automatically follows the active game renderer. Vanilla top-down view uses the isometric ESP/model-capture path; an enabled compatible ViewPoint renderer uses its current 3D camera for ESP and aiming. Manual projection/compatibility switches have been removed, and old saved flags no longer override camera selection. During 3D camera startup the overlay waits for a valid camera. The portable package embeds the bridge and Java helper but does not redistribute the third-party ViewPoint mod.
 
@@ -45,6 +55,6 @@ The repository contains JNI/JVMTI headers under `trainer\third_party\openjdk\inc
 
 ## Usage boundary
 
-The launcher is intended for the user's own local x64 Project Zomboid process. Single-player features and multiplayer client paths are separately gated; multiplayer actions remain subject to the server's capabilities, validation and final state. It requires administrator privileges because manual mapping writes into another process. Do not use it against systems or processes without authorization, and expect game updates or anti-cheat software to make a build incompatible.
+Use this build only with your own local x64 Project Zomboid process. The launcher requires administrator privileges. Multiplayer changes depend on the host identity, the specific game capability and server validation. Normal clients cannot use the host features. Game updates and third-party mods may affect compatibility.
 
-The beta release has not been validated against every Project Zomboid version or in every Windows configuration. Read the release notes and verify the hash before running a downloaded artifact.
+This development build has not been validated against every Project Zomboid version or in every Windows configuration. Read the release notes and verify the hash before running a downloaded artifact.

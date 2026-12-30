@@ -3,10 +3,12 @@ function M.new(host,engine)
     local c={}
     function c:submit(reroll,radius,epoch,armed)
         if armed~=true or type(radius)~="number" or radius~=math.floor(radius) or radius<1 or radius>15 then return -3 end
+        local feature=reroll and "containers_reroll" or "containers_clear"
+        if engine:observe().online or not host:permission(feature) then return -4 end
         local nextTarget,origin=host:containerScanner(radius)
         local targets,seen={},{}
         local scanning,index,nextAt=true,1,0
-        return engine:submit(reroll and "containers_reroll" or "containers_clear",epoch,function(t,now)
+        return engine:submit(feature,epoch,function(t,now)
             if not host:withinArea(origin,radius) then t:finish("CANCELLED",t.evidence,"LEFT_AREA");return end
             if scanning then
                 for n=1,32 do
@@ -25,8 +27,7 @@ function M.new(host,engine)
             for n=1,4 do
                 local target=targets[index]
                 if not target then
-                    local phase=t.skipped>0 and "PARTIAL" or (engine.session.online and "SUBMITTED_UNCONFIRMED" or "SUCCEEDED")
-                    t:finish(phase,t.evidence,engine.session.online and "SERVER_RESULT_UNCONFIRMED" or "")
+                    t:finish(t.skipped>0 and "PARTIAL" or "SUCCEEDED",t.evidence)
                     return
                 end
                 if not host:containerValid(target,reroll,origin,radius) then
@@ -43,7 +44,7 @@ function M.new(host,engine)
                     if host:containerCount(target)==0 then
                         if reroll then t.irreversible=true;host:rerollContainer(target) end
                         t.submitted=t.submitted+1
-                        if not engine.session.online then t.observed=t.observed+1;t.evidence="LOCAL_APPLIED" end
+                        t.observed=t.observed+1;t.evidence="LOCAL_APPLIED"
                         index=index+1
                     end
                 end

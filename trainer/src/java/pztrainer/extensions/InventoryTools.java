@@ -12,7 +12,6 @@ import zombie.inventory.types.InventoryContainer;
 import zombie.entity.components.fluids.Fluid;
 import zombie.scripting.objects.ItemTag;
 import zombie.network.GameClient;
-import zombie.network.PacketTypes.PacketType;
 
 final class InventoryTools {
     private HandWeapon weapon;
@@ -46,12 +45,9 @@ final class InventoryTools {
         }
         if ((flags & 4) != 0) visit(player.getInventory(), false);
         if ((flags & 8) != 0) repairClothes(player);
-        if ((flags & 16) != 0) {
-            boolean changed = false;
-            for (var part : player.getBodyDamage().getBodyParts()) {
-                if (part.getStiffness() != 0) { part.setStiffness(0); changed = true; }
-            }
-            if (changed && GameClient.client) NetworkTools.send(PacketType.PlayerDamage,player);
+        if ((flags & 16) != 0 && !GameClient.client) {
+            for (var part : player.getBodyDamage().getBodyParts())
+                if (part.getStiffness() != 0) part.setStiffness(0);
         }
     }
 
@@ -115,7 +111,7 @@ final class InventoryTools {
                 if (item.hasTag(ItemTag.BUCKET) && fluid != null &&
                     (fluid.isEmpty() || fluid.isWaterOnlySource()) && !fluid.isFull() && fluid.canAddFluid(Fluid.Water)) {
                     fluid.addFluid(Fluid.Water, fluid.getCapacity() - fluid.getAmount());
-                    if (GameClient.client) NetworkTools.send(PacketType.ItemStats, item.getContainer(), item);
+                    if (GameClient.client) item.syncItemFields();
                     changed++;
                 }
             } else if (item.getCondition() < item.getConditionMax()) {

@@ -4,10 +4,12 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <system_error>
 #include <type_traits>
 #include <utility>
 
@@ -31,6 +33,7 @@
 #include "bridge/world_visual_bridge.hpp"
 #include "features/aim/aim_settings.hpp"
 #include "features/visual/animal_visual_settings.hpp"
+#include "features/visual/item_esp_settings.hpp"
 #include "features/visual/player_visual_settings.hpp"
 #include "features/visual/vehicle_visual_settings.hpp"
 #include "features/visual/visual_settings.hpp"
@@ -41,13 +44,15 @@ namespace pztrainer::settings {
 namespace {
 
 constexpr std::array<char, 8> kMagic{'P', 'Z', 'C', 'F', 'G', '0', '1', '\0'};
-// Version 21 appends independent actual-visibility filters without changing old payloads.
-constexpr std::uint32_t kVersion = 21;
+// v22 appends item ESP after the v21 visibility options. Keep the fixed payload intact.
+constexpr std::uint32_t kVersion = 22;
 constexpr std::uint32_t kTargetPointMask = (1u << 15) - 1u;
 constexpr std::uint32_t kMaximumLuaScripts = 256;
 constexpr std::uint32_t kMaximumLuaControls = 4096;
 constexpr std::uint32_t kMaximumLuaSelectedItems = 4096;
 constexpr std::uint32_t kMaximumLuaStringBytes = 32768;
+constexpr std::uint32_t kMaximumItemTypeBytes = 256;
+using features::visual::ItemEspSettings;
 
 struct FileHeader {
     std::array<char, 8> magic{};
@@ -435,9 +440,10 @@ bool ReadValue(std::istream& input, Value& value) {
     return static_cast<bool>(input);
 }
 
-bool ReadString(std::istream& input, std::string& value) {
+bool ReadString(std::istream& input, std::string& value,
+                std::uint32_t limit = kMaximumLuaStringBytes) {
     std::uint32_t length = 0;
-    if (!ReadValue(input, length) || length > kMaximumLuaStringBytes) {
+    if (!ReadValue(input, length) || length > limit) {
         return false;
     }
     value.resize(length);
@@ -462,11 +468,16 @@ bool ReadLuaConfiguration(
         std::uint32_t control_count = 0;
         if (!ReadString(input, path) || !ReadValue(input, auto_reload) ||
             !ReadValue(input, control_count) ||
-            control_count > kMaximumLuaControls) {
+            control_count > kMaximumLuaControls || auto_reload > 1 ||
+            path.find('\0') != std::string::npos) {
             return false;
         }
         bridge::LuaScriptConfiguration script;
-        script.path = std::filesystem::u8path(path);
+        try {
+            script.path = std::filesystem::u8path(path);
+        } catch (const std::system_error&) {
+            return false;
+        }
         script.auto_reload = auto_reload != 0;
         script.controls.reserve(control_count);
         for (std::uint32_t control_index = 0;
@@ -481,6 +492,7 @@ bool ReadLuaConfiguration(
                 !ReadValue(input, standalone) ||
                 !ReadValue(input, toggle) ||
                 !ReadValue(input, control.value) ||
+                standalone > 1 || toggle > 1 ||
                 type > static_cast<std::uint8_t>(
                     includes_extended_controls
                         ? bridge::LuaConfiguredControlType::ItemMultiSelect
@@ -517,6 +529,146 @@ bool ReadLuaConfiguration(
         scripts.push_back(std::move(script));
     }
     return true;
+}
+
+bool ValidItemType(const std::string& type) {
+    const auto dot = type.find('.');
+    if (type.size() > kMaximumItemTypeBytes || dot == std::string::npos ||
+        dot == 0 || dot + 1 == type.size()) {
+        return false;
+    }
+    if (std::any_of(type.begin(), type.end(), [](unsigned char c) {
+            return c <= 0x20 || c == 0x7f || c == '/' || c == '\\';
+        })) {
+        return false;
+    }
+    return MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, type.data(),
+                               static_cast<int>(type.size()), nullptr, 0) > 0;
+}
+
+void DeduplicateItemTypes(std::vector<std::string>& types) {
+    std::sort(types.begin(), types.end());
+    types.erase(std::unique(types.begin(), types.end()), types.end());
+}
+
+bool ValidItemEsp(const ItemEspSettings& items) {
+    return items.range >= 2 && items.range <= 35 &&
+        items.maximum >= 20 && items.maximum <= 300 &&
+        std::all_of(items.color.begin(), items.color.end(), [](float value) {
+            return std::isfinite(value) && value >= 0.0f && value <= 1.0f;
+        }) &&
+        items.blacklist.size() <= kMaximumLuaSelectedItems &&
+        std::all_of(items.blacklist.begin(), items.blacklist.end(), ValidItemType);
+}
+
+bool WriteItemEsp(std::ostream& output, const ItemEspSettings& items) {
+    if (!ValidItemEsp(items)) return false;
+    const std::array<std::uint8_t, 7> flags{
+        items.enabled, items.show_names, items.show_icons, items.visible_names,
+        items.visible_icons, items.show_ground, items.show_containers};
+    auto types = items.blacklist;
+    DeduplicateItemTypes(types);
+    if (!WriteValue(output, flags) || !WriteValue(output, items.range) ||
+        !WriteValue(output, items.maximum) || !WriteValue(output, items.color) ||
+        !WriteValue(output, static_cast<std::uint32_t>(types.size()))) {
+        return false;
+    }
+    for (const auto& type : types) {
+        if (!WriteString(output, type)) return false;
+    }
+    return true;
+}
+
+bool ReadItemEsp(std::istream& input, ItemEspSettings& items) {
+    std::array<std::uint8_t, 7> flags{};
+    std::uint32_t count = 0;
+    if (!ReadValue(input, flags) ||
+        std::any_of(flags.begin(), flags.end(), [](std::uint8_t v) { return v > 1; }) ||
+        !ReadValue(input, items.range) || !ReadValue(input, items.maximum) ||
+        !ReadValue(input, items.color) || !ReadValue(input, count) ||
+        count > kMaximumLuaSelectedItems) {
+        return false;
+    }
+    items.enabled = flags[0] != 0;
+    items.show_names = flags[1] != 0;
+    items.show_icons = flags[2] != 0;
+    items.visible_names = flags[3] != 0;
+    items.visible_icons = flags[4] != 0;
+    items.show_ground = flags[5] != 0;
+    items.show_containers = flags[6] != 0;
+    items.blacklist.resize(count);
+    for (auto& type : items.blacklist) {
+        if (!ReadString(input, type, kMaximumItemTypeBytes)) return false;
+    }
+    if (!ValidItemEsp(items)) return false;
+    DeduplicateItemTypes(items.blacklist);
+    return true;
+}
+
+bool ReadLegacyItemEsp(const bridge::LuaScriptConfiguration& script,
+                       ItemEspSettings& items) {
+    if (_wcsicmp(script.path.filename().c_str(), L"item_esp.lua") != 0) return false;
+    using Type = bridge::LuaConfiguredControlType;
+    bool matched = false;
+    const auto find = [&](const char* label, Type type)
+        -> const bridge::LuaControlConfiguration* {
+        for (const auto& control : script.controls) {
+            if (!control.standalone && control.category == "物品 ESP" &&
+                control.label == label && control.type == type) {
+                matched = true;
+                return &control;
+            }
+        }
+        return nullptr;
+    };
+    const auto toggle = [&](const char* label, bool& value) {
+        if (const auto* control = find(label, Type::Toggle)) value = control->toggle;
+    };
+    toggle("启用物品 ESP", items.enabled);
+    toggle("显示名称", items.show_names);
+    toggle("显示图标", items.show_icons);
+    toggle("名称仅实际可见", items.visible_names);
+    toggle("图标仅实际可见", items.visible_icons);
+    toggle("显示地面物品", items.show_ground);
+    toggle("显示容器物品", items.show_containers);
+    const auto slider = [&](const char* label, int& value, float low, float high) {
+        const auto* control = find(label, Type::Slider);
+        if (control && std::isfinite(control->value)) {
+            value = static_cast<int>(std::clamp(control->value, low, high));
+        }
+    };
+    slider("显示范围（格）", items.range, 2, 35);
+    slider("最大显示条目", items.maximum, 20, 300);
+    if (const auto* control = find("ESP 颜色", Type::Color)) {
+        for (std::size_t i = 0; i < items.color.size(); ++i) {
+            const float component = control->color[i];
+            if (std::isfinite(component)) {
+                items.color[i] = std::clamp(component, 0.0f, 1.0f);
+            }
+        }
+    }
+    if (const auto* control = find("物品黑名单", Type::ItemMultiSelect)) {
+        for (const auto& type : control->selected_items) {
+            if (ValidItemType(type)) items.blacklist.push_back(type);
+        }
+        DeduplicateItemTypes(items.blacklist);
+    }
+    return matched;
+}
+
+void RemoveLegacyItemEsp(std::vector<bridge::LuaScriptConfiguration>& scripts,
+                         ItemEspSettings* migrate_to) {
+    // Match Lua's first-control precedence. Native settings always win in v22.
+    const auto obsolete = [&](const bridge::LuaScriptConfiguration& script) {
+        ItemEspSettings legacy;
+        if (!ReadLegacyItemEsp(script, legacy)) return false;
+        if (migrate_to) {
+            *migrate_to = std::move(legacy);
+            migrate_to = nullptr;
+        }
+        return true;
+    };
+    scripts.erase(std::remove_if(scripts.begin(), scripts.end(), obsolete), scripts.end());
 }
 
 void UpgradeWorldConfiguration(
@@ -1009,7 +1161,8 @@ std::vector<ConfigurationInfo> ListConfigurations() {
 bool WriteConfigurationFile(const std::filesystem::path& path,const ConfigurationPayload& payload,
         const std::vector<bridge::LuaScriptConfiguration>& lua_configuration,
         const bridge::ExtensionOptions& extensions,const std::array<std::uint8_t,4>& viewpoint_flags,
-        std::uint8_t fast_aiming_delay,const features::visual::VisibilityOptions& visibility,std::string& error) {
+        std::uint8_t fast_aiming_delay, const features::visual::VisibilityOptions& visibility,
+        const ItemEspSettings& item_esp, std::string& error) {
     std::error_code filesystem_error;
     const FileHeader header{kMagic, kVersion,
                             static_cast<std::uint32_t>(sizeof(payload))};
@@ -1024,7 +1177,8 @@ bool WriteConfigurationFile(const std::filesystem::path& path,const Configuratio
     if (!output || !WriteLuaConfiguration(output, lua_configuration) ||
         !WriteValue(output, extensions.flags) || !WriteValue(output, extensions.kill_range) ||
         !WriteValue(output, viewpoint_flags) || !WriteValue(output, fast_aiming_delay) ||
-        !features::visual::WriteVisibilityOptions(output, visibility)) {
+        !features::visual::WriteVisibilityOptions(output, visibility) ||
+        !WriteItemEsp(output, item_esp)) {
         output.close(); std::filesystem::remove(temporary,filesystem_error);
         error = "Unable to write configuration file.";
         return false;
@@ -1049,12 +1203,13 @@ bool SaveConfiguration(const std::string& name, std::string& error) {
         return false;
     }
     const ConfigurationPayload payload = CaptureConfiguration();
-    const std::vector<bridge::LuaScriptConfiguration> lua_configuration =
-        bridge::CaptureLuaScriptConfiguration();
+    auto lua_configuration = bridge::CaptureLuaScriptConfiguration();
+    RemoveLegacyItemEsp(lua_configuration, nullptr);
     const auto& viewpoint=bridge::GetViewpointSettings();
     const std::array<std::uint8_t,4> viewpoint_flags{viewpoint.esp_3d,viewpoint.legit_3d,viewpoint.rage_3d,viewpoint.compatibility_mode};
     return WriteConfigurationFile(path,payload,lua_configuration,bridge::GetExtensionOptions(),viewpoint_flags,
-        bridge::GetPlayerAimingDelayStatus().enabled,features::visual::GetVisibilityOptions(),error);
+        bridge::GetPlayerAimingDelayStatus().enabled, features::visual::GetVisibilityOptions(),
+        features::visual::GetItemEspSettings(), error);
 }
 
 struct StoredConfiguration {
@@ -1065,11 +1220,13 @@ struct StoredConfiguration {
     std::uint8_t fast_aiming_delay=0;
     bool has_lua_configuration=false;
     features::visual::VisibilityOptions visibility{};
+    ItemEspSettings item_esp{};
     std::uint32_t source_version=0;
     bool missing_visibility_options=false;
 };
 
-bool ReadAndUpgradeConfigurationFile(const std::filesystem::path& path,StoredConfiguration& stored,std::string& error) {
+bool ReadAndUpgradeConfigurationFile(const std::filesystem::path& path,
+                                     StoredConfiguration& result, std::string& error) {
     std::ifstream input(path, std::ios::binary);
     if (!input) {
         error = "Configuration file was not found.";
@@ -1081,6 +1238,7 @@ bool ReadAndUpgradeConfigurationFile(const std::filesystem::path& path,StoredCon
         error = "Configuration file is invalid or uses another version.";
         return false;
     }
+    StoredConfiguration stored;
     auto& payload=stored.payload;
     auto& lua_configuration=stored.lua_configuration;
     auto& extensions=stored.extensions;
@@ -1129,7 +1287,7 @@ bool ReadAndUpgradeConfigurationFile(const std::filesystem::path& path,StoredCon
         return true;
     };
 
-    if ((header.version == kVersion || header.version == 20) &&
+    if (header.version >= 20 && header.version <= kVersion &&
         header.payload_size == sizeof(ConfigurationPayload)) {
         input.read(reinterpret_cast<char*>(&payload), sizeof(payload));
         has_lua_configuration = input &&
@@ -1140,6 +1298,10 @@ bool ReadAndUpgradeConfigurationFile(const std::filesystem::path& path,StoredCon
         }
         if(header.version>=21 && !features::visual::ReadVisibilityOptions(input,visibility,&stored.missing_visibility_options)) {
             error="Visibility configuration is invalid or incomplete."; return false;
+        }
+        if (header.version >= 22 && !ReadItemEsp(input, stored.item_esp)) {
+            error = "Item ESP configuration is invalid or incomplete.";
+            return false;
         }
     } else if (header.version == 19 &&
                header.payload_size == sizeof(ConfigurationPayload)) {
@@ -1266,6 +1428,11 @@ bool ReadAndUpgradeConfigurationFile(const std::filesystem::path& path,StoredCon
         error = "Configuration file is incomplete.";
         return false;
     }
+    if (input.peek() != std::char_traits<char>::eof() || input.bad()) {
+        error = "Unexpected data in configuration file.";
+        return false;
+    }
+    RemoveLegacyItemEsp(lua_configuration, header.version < 22 ? &stored.item_esp : nullptr);
     if (header.version < 12) {
         for (features::aim::RageWeaponSettings& preset : payload.aim.rage_presets) {
             preset.magic_bullet = false;
@@ -1286,14 +1453,24 @@ bool ReadAndUpgradeConfigurationFile(const std::filesystem::path& path,StoredCon
     stored.source_version=header.version;
     ValidatePayload(payload);
     input.close();
-    if(header.version<kVersion || stored.missing_visibility_options) {
-        const auto backup=std::filesystem::path(path.wstring()+L".v"+std::to_wstring(header.version)+L".bak");
+    if (header.version < kVersion || stored.missing_visibility_options) {
+        const auto prefix = path.wstring() + L".v" + std::to_wstring(header.version);
+        std::filesystem::path backup(prefix + L".bak");
         std::error_code ec;
-        if(!std::filesystem::exists(backup,ec) && !std::filesystem::copy_file(path,backup,std::filesystem::copy_options::none,ec)) {
-            error="Unable to back up configuration before upgrade: "+ec.message(); return false;
+        unsigned suffix = 0;
+        while (!std::filesystem::copy_file(path, backup, std::filesystem::copy_options::none, ec)) {
+            std::error_code status_error;
+            if (ec != std::errc::file_exists || !std::filesystem::is_regular_file(backup, status_error)) {
+                error = "Unable to back up configuration before upgrade: " + ec.message();
+                return false;
+            }
+            backup = prefix + L"." + std::to_wstring(++suffix) + L".bak";
         }
-        if(!WriteConfigurationFile(path,payload,lua_configuration,extensions,viewpoint_flags,fast_aiming_delay,visibility,error))return false;
+        if (!WriteConfigurationFile(path, payload, lua_configuration, extensions,
+                                    viewpoint_flags, fast_aiming_delay, visibility,
+                                    stored.item_esp, error)) return false;
     }
+    result = std::move(stored);
     return true;
 }
 
@@ -1312,6 +1489,7 @@ bool LoadConfiguration(const std::string& name, std::string& error) {
 
     ApplyConfiguration(payload);
     features::visual::GetVisibilityOptions()=visibility;
+    features::visual::GetItemEspSettings() = std::move(stored.item_esp);
     bridge::GetExtensionOptions() = extensions;
     bridge::GetViewpointSettings() = {
         viewpoint_flags[0] != 0, viewpoint_flags[1] != 0, viewpoint_flags[2] != 0,

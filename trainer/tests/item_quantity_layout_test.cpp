@@ -12,7 +12,6 @@
 #include "bridge/item_bridge.hpp"
 #include "settings/ui_preferences.hpp"
 #include "settings/localization.hpp"
-#include "ui/corpse_payload_panel.hpp"
 #include "ui/color_picker.hpp"
 #include "ui/controls/action_controls.hpp"
 #include "ui/item_generator.hpp"
@@ -65,14 +64,14 @@ namespace pztrainer::bridge {
 bool RefreshItemCatalog() { return true; }
 bool ForceRefreshItemCatalog() { return true; }
 const std::string& GetItemCatalogStatus() {static std::string value="fixture catalogue";return value;}
-ItemSessionMode GetItemSessionMode() { return ItemSessionMode::Local; }
+ItemSessionMode GetItemSessionMode(ItemSpawnDestination) { return ItemSessionMode::Local; }
 const std::vector<ItemCatalogEntry>& GetItemCatalog() {
     static const std::vector<ItemCatalogEntry> catalog = [] {
         ItemCatalogEntry item;
         item.full_type = "Base.Axe";
         item.display_name = "测试物品";
         item.category = "Weapon";
-        item.spawn_method_mask = 0x1ff;
+        item.spawn_method_mask = ItemSpawnMethodMask(ItemSpawnMethod::Game);
         ItemCatalogEntry media;media.full_type="RecordedMedia:fixture";media.display_name="Woodcraft Episode 1";
         media.category="Entertainment";media.recorded_media_base_type="Base.VHS_Retail";
         media.spawn_method_mask=ItemSpawnMethodMask(ItemSpawnMethod::Game);
@@ -88,18 +87,9 @@ const ItemSpawnResult& SpawnItem(const std::string&, int,
                                ItemSpawnDestination, ItemSpawnMethod) {
     return GetLastItemSpawnResult();
 }
-const ItemSpawnResult& SpawnCorpsePayloadBatch(const std::vector<ItemSpawnBatchEntry>&) {
-    return GetLastItemSpawnResult();
+const char* ItemSpawnBlockReason(ItemSessionMode mode) {
+    return mode == ItemSessionMode::Local ? nullptr : "session unavailable";
 }
-const std::string& GetWeaponAmmoExtractionStatus() { static std::string s; return s; }
-const std::string& GetWeaponMagazineExtractionStatus() { static std::string s; return s; }
-const std::string& GetExplosiveTrapWeaponStatus() { static std::string s; return s; }
-const std::string& GetExplosiveTrapWeaponPartStatus() { static std::string s; return s; }
-const std::string& GetPalletItemStatus() { static std::string s; return s; }
-const std::string& GetCorpsePayloadStatus() { static std::string s; return s; }
-const std::string& GetLightItemPayloadStatus() { static std::string s; return s; }
-const std::string& GetMediaItemPayloadStatus() { static std::string s; return s; }
-int GetOnlineItemSpawnCooldownRemaining() { return 0; }
 }
 
 void ImGuiTestEngineHook_ItemAdd(ImGuiContext* ctx, ImGuiID id,
@@ -108,29 +98,20 @@ void ImGuiTestEngineHook_ItemAdd(ImGuiContext* ctx, ImGuiID id,
                  ImGui::CalcTextSize("100").x};
     // ItemAdd runs for clipped buttons too, unlike ItemInfo. Lower controls
     // may need vertical scrolling, but must fit horizontally once reached.
-    if (ctx->CurrentWindow->IDStack.empty()) return;
+    const auto& stack = ctx->CurrentWindow->IDStack;
+    if (stack.Size < 2 || id != ctx->CurrentWindow->GetID("action")) return;
     for (const auto& label : {std::make_pair("背包", "backpack"),
                               std::make_pair("地面", "ground"),
-                              std::make_pair("取消", "cancel")}) {
-        if (id == ctx->CurrentWindow->GetID(pztrainer::settings::Translate(label.first)))
+                              std::make_pair("执行方案", "execute")}) {
+        if (stack.back() == ImHashStr(label.first, 0, stack[stack.Size - 2])) {
             controls[label.second] = items[id];
+        }
     }
 }
 void ImGuiTestEngineHook_ItemInfo(ImGuiContext*, ImGuiID id,
                                 const char* label, ImGuiItemStatusFlags) {
-    if (!label || !items.count(id)) return;
-    if (std::strcmp(label, "##ItemQuantity") == 0 ||
-        std::strcmp(label, "##PayloadQuantity") == 0) {
-        controls[label] = items[id];
-    } else if (std::strcmp(label, "##value") == 0) {
-        controls[std::strstr(GImGui->CurrentWindow->Name, "PayloadItems")
-                     ? "##PayloadQuantity" : "##ItemQuantity"] = items[id];
-    } else if (std::strcmp(label, pztrainer::settings::Translate("背包")) == 0) {
-        controls["backpack"] = items[id];
-    } else if (std::strcmp(label, pztrainer::settings::Translate("地面")) == 0) {
-        controls["ground"] = items[id];
-    } else if (std::strcmp(label, pztrainer::settings::Translate("取消")) == 0) {
-        controls["cancel"] = items[id];
+    if (label && items.count(id) && std::strcmp(label, "##value") == 0) {
+        controls["##ItemQuantity"] = items[id];
     }
 }
 void ImGuiTestEngineHook_Log(ImGuiContext*, const char*, ...) {}
@@ -152,7 +133,6 @@ int main() {
     io.FontDefault = font;
     pztrainer::ui::SetInterfaceFonts(font, font);
     GImGui->TestEngineHookItems = true;
-    pztrainer::ui::ToggleCorpsePayloadItem(pztrainer::bridge::GetItemCatalog().front());
 
     int failures = 0;
     int cases = 0;
@@ -186,10 +166,9 @@ int main() {
                 ImGui::EndChild();
                 ImGui::PopStyleVar();
                 ImGui::End();
-                pztrainer::ui::DrawCorpsePayloadPanel(position, ImVec2(position.x + size.x, position.y + size.y), true);
                 FinishHeadlessFrame();
             }
-            for (const char* required : {"##ItemQuantity", "##PayloadQuantity", "backpack", "ground", "cancel"}) {
+            for (const char* required : {"##ItemQuantity", "backpack", "ground", "execute"}) {
                 if (!controls.count(required)) {
                     std::printf("FAIL missing %s (%dx%d, %.0f%%, language %d)\n", required,
                                 (int)display.x, (int)display.y, zoom * 100, (int)language);

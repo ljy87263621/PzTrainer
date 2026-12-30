@@ -39,7 +39,7 @@ function M.attach(ui,Panel,app)
                 if texture then p:drawTextureScaledAspect(texture,17,y,26,26,1,1,1,1) end
             end
             local record=p.buildToken and app.building.records[p.buildToken]
-            button('切换所选收藏',16,355,170,record~=nil,function() app.building:favorite(p.buildToken) end)
+            button('切换所选收藏',16,355,170,record~=nil and allowed('building'),function() app.building:favorite(p.buildToken) end)
             button('原版建造预览',201,355,180,record~=nil and allowed('building'),function() p:report(app.building:preview(p.buildToken,epoch)) end)
             p:text(app.building.scanning and ('目录扫描中 '..tostring(app.building.index or 0)..' / '..tostring(app.building.total)) or ('目录 '..#rows..' 项；搜索名称/ID/模组/分类'),390)
             p:pages(#rows)
@@ -90,15 +90,15 @@ function M.attach(ui,Panel,app)
             end
             p:text('观测时间表示本扩展最后发现变化；不代表实时位置',385);p:pages(#rows)
         elseif kind=='fishing' then
-            local available=app.available and app.available.fishing
+            local available=host:permission('fishing')
             button('刷新鱼种',16,70,170,idle and available,function() app.fishing:refresh();p.fishToken=nil;p.page=1 end)
-            local rows=app.fishing.rows;local first=(p.page-1)*7+1
+            local rows=available and app.fishing.rows or {};local first=(p.page-1)*7+1
             for i=first,math.min(first+6,#rows) do local r=rows[i]
                 button((r.token==p.fishToken and '✓ ' or '')..r.label,16,108+(i-first)*30,524,idle and available,function()
                     p.fishToken=r.token;p.minSize=r.min;p.maxSize=r.max
                 end)
             end
-            local r=p.fishToken and app.fishing.records[p.fishToken]
+            local r=available and p.fishToken and app.fishing.records[p.fishToken]
             if r then
                 local step=math.max(1,math.floor((r.max-r.min)/20))
                 p:text(string.format('尺寸 %.2f — %.2f（允许 %.2f — %.2f）',p.minSize,p.maxSize,r.min,r.max),325)
@@ -109,33 +109,33 @@ function M.attach(ui,Panel,app)
             end
             local fishingReady=available and host:fishingReady()
             p.notice=available and not fishingReady and '请先持竿并将浮漂抛入有效水域' or nil
-            button('提交本次钓鱼配置',16,390,255,r~=nil and fishingReady and allowed('fishing'),function()
+            button('提交本次钓鱼配置',16,390,255,r and fishingReady and idle,function()
                 p:report(app.fishing:submit(p.fishToken,p.minSize,p.maxSize,epoch))
             end)
             -- Fishing uses seven rows to leave room for its range controls.
             button('上一页',290,415,100,p.page>1,function() p.page=p.page-1 end)
             button('下一页',400,415,100,p.page*7<#rows,function() p.page=p.page+1 end)
-            if not available then p:text('缺少 OnFishingActionMPUpdate，钓鱼功能未安装',110) end
         elseif kind=='maintenance' then
             local function toggleNeed(name,label,y)
                 button(label..(app.needs.enabled[name] and '：开启' or '：关闭'),16,y,330,
-                    idle and (app.needs.enabled[name] or host:needRouteAllowed(name)),function() app.needs:enable(name,not app.needs.enabled[name]) end)
+                    idle and (app.needs.enabled[name] or (host:permission('needs') and host:needRouteAllowed(name))),function() app.needs:enable(name,not app.needs.enabled[name]) end)
             end
             toggleNeed('hunger','自动进食',80);toggleNeed('thirst','自动饮水',120)
             p:text(app.needs.status or '',160)
-            button('有限原版动作加速'..(app.actions.enabled and '：开启' or '：关闭'),16,195,380,idle,function()
+            button('有限原版动作加速'..(app.actions.enabled and '：开启' or '：关闭'),16,195,380,idle and (app.actions.enabled or host:permission('instant_actions')),function()
                 if not app.actions:setEnabled(not app.actions.enabled) then p.message='动作加速权限或原版入口不可用' end
             end)
             local contextAvailable=app.available and app.available.context
-            button('右键扩展菜单'..(app.context.enabled and '：开启' or '：关闭'),16,235,380,idle and contextAvailable,function() app.context:setEnabled(not app.context.enabled) end)
+            button('右键扩展菜单'..(app.context.enabled and '：开启' or '：关闭'),16,235,380,contextAvailable and allowed('fluids'),function() app.context:setEnabled(not app.context.enabled) end)
             local ammoActive=host:nativeAmmoEnabled()
             button('原版快速装填一次',16,285,300,not ammoActive and allowed('reload'),function() p:report(app.reload:submit(epoch)) end)
             p:text(ammoActive and '原有弹药功能已启用，快速装填不可并行' or '开关仅本次会话有效；关闭面板不会停止',330)
             p:text('装填与需求维护仍消耗真实持有物品',360)
             button('关闭持续维护',16,395,260,true,function() ui:resetIntent() end)
-            if host.vehicleRecoveryMessage then p:text(host.vehicleRecoveryMessage,435) end
+            if host.vehicleRecoveryMessage then p:text(host.vehicleRecoveryMessage,435)
+            elseif host:session().online then p:text('右键扩展菜单仅限单人游戏，动作加速需原版即时动作权限',435) end
         elseif kind=='weight' then
-            button('刷新可达容器',16,70,240,idle,function() app.weight:refresh();p.capacityToken=nil;p.page=1 end)
+            button('刷新可达容器',16,70,240,allowed('capacity'),function() app.weight:refresh();p.capacityToken=nil;p.page=1 end)
             local rows=app.weight:rows();local first=(p.page-1)*6+1
             for i=first,math.min(first+5,#rows) do local row=rows[i]
                 button((row.token==p.capacityToken and '✓ ' or '')..row.label,16,108+(i-first)*30,524,idle,function()
@@ -159,7 +159,7 @@ function M.attach(ui,Panel,app)
             p:text(target and ('目标：#'..target.id..' '..target.label) or '请在车辆目标面板选车',85)
             local permitted=target and idle and host:extraVehicleAllowed('key',record.vehicle)
             button('获取所选车辆钥匙',16,130,320,permitted,function() p:report(app.vehicle_extra:submit('key',epoch)) end)
-            button(p.armed and '已确认所选车辆修改风险' or '确认所选车辆修改风险',16,195,380,idle and target~=nil,function() p.armed=not p.armed;p.armedVehicle=record.vehicle end)
+            button(p.armed and '已确认所选车辆修改风险' or '确认所选车辆修改风险',16,195,380,permitted,function() p.armed=not p.armed;p.armedVehicle=record.vehicle end)
             button('完整恢复所选车辆',16,250,330,permitted and p.armed,function()
                 local armed=p.armed;p.armed=false;p:report(app.vehicle_extra:submit('restore',epoch,armed))
             end)

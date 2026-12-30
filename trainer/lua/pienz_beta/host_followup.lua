@@ -5,21 +5,6 @@ local function member(list,value)
 end
 function M.attach(h)
     assert(not h.followupAttached,'FOLLOWUP_ALREADY_ATTACHED');h.followupAttached=true
-    local basePermission=h.permission
-    function h:capability(name)
-        local s=self:session();if not s.ready then return false,'SESSION_NOT_READY' end
-        if not s.online then return true end
-        return Capability and Capability[name] and checkPermissions and checkPermissions(s.player,Capability[name])==true,'NO_PERMISSION'
-    end
-    function h:permission(feature)
-        local names={vehicle_extra='UseMechanicsCheat',vehicle_restore='UseMechanicsCheat',instant_actions='UseTimedActionInstantCheat',corpses='EditItem',
-            fishing='UseFishingCheat',weight='EditItem'}
-        if names[feature] then return self:capability(names[feature]) end
-        if feature=='building' or feature=='transfers' or feature=='needs' or feature=='reload' then
-            return self:session().ready,'SESSION_NOT_READY'
-        end
-        return basePermission(self,feature)
-    end
     function h:playerObservations()
         assert(type(PZSA_COMPAT)=='function' or type(PZSA_COMPAT)=='userdata','READ_ADAPTER_UNAVAILABLE')
         return PZSA_COMPAT('players')
@@ -42,12 +27,13 @@ function M.attach(h)
         return result
     end
     function h:contextMouse() return getMouseX(),getMouseY() end
-    function h:extraVehicleAllowed() return self:capability('UseMechanicsCheat') end
+    function h:extraVehicleAllowed() return self:permission('vehicle_extra') end
     function h:vehicleKey(v) return getPlayer():getInventory():haveThisKeyId(v:getKeyId()) end
     function h:requestVehicleKey(v)
         assert(self:extraVehicleAllowed('key',v),'NO_PERMISSION')
-        if isClient() then sendClientCommand(getPlayer(),'vehicle','getKey',{vehicle=v:getId()})
-        else local item=v:createVehicleKey();assert(item,'KEY_UNAVAILABLE');getPlayer():getInventory():AddItem(item) end
+        local item=v:createVehicleKey()
+        assert(item,'KEY_UNAVAILABLE')
+        getPlayer():getInventory():AddItem(item)
     end
     function h:vehicleOccupied(v)
         if v:getVehicleTowing() or v:getVehicleTowedBy() then return true end
@@ -56,7 +42,7 @@ function M.attach(h)
     end
     function h:removeVehicle(v)
         assert(self:extraVehicleAllowed('remove',v) and not self:vehicleOccupied(v),'VEHICLE_UNAVAILABLE')
-        if isClient() then sendClientCommand(getPlayer(),'vehicle','remove',{vehicle=v:getId()}) else v:permanentlyRemove() end
+        v:permanentlyRemove()
     end
     function h:corpseScanner(mode,radius,floor)
         local s=self:session();local p=s.player

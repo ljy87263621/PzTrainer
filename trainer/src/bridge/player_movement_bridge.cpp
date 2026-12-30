@@ -6,7 +6,6 @@
 #include <string>
 
 #include "bridge/jni_game_bridge.hpp"
-#include "bridge/player_movement_state_bridge.hpp"
 
 namespace pztrainer::bridge {
 namespace {
@@ -16,11 +15,15 @@ struct Bindings {
     jclass game_client = nullptr;
     jclass game_server = nullptr;
     jclass iso_player = nullptr;
+    jclass core = nullptr;
+    jfieldID debug = nullptr;
+    jmethodID is_local = nullptr;
+    jmethodID is_dead = nullptr;
     jfieldID client_flag = nullptr;
     jfieldID server_flag = nullptr;
     jmethodID get_player = nullptr;
     jmethodID is_no_clip = nullptr;
-    jmethodID set_no_clip_forced = nullptr;
+    jmethodID set_no_clip = nullptr;
 };
 
 Bindings g_bindings;
@@ -68,12 +71,16 @@ bool Initialize(JNIEnv* env) {
     if (g_bindings.ready) return true;
     g_bindings.game_client = LoadGlobalClass(env, "zombie/network/GameClient");
     g_bindings.game_server = LoadGlobalClass(env, "zombie/network/GameServer");
+    g_bindings.core = LoadGlobalClass(env, "zombie/core/Core");
     g_bindings.iso_player = LoadGlobalClass(env, "zombie/characters/IsoPlayer");
     if (g_bindings.game_client == nullptr || g_bindings.game_server == nullptr ||
-        g_bindings.iso_player == nullptr) {
+        g_bindings.core == nullptr || g_bindings.iso_player == nullptr) {
         return false;
     }
 
+    g_bindings.debug = env->GetStaticFieldID(g_bindings.core, "debug", "Z");
+    g_bindings.is_local = env->GetMethodID(g_bindings.iso_player, "isLocalPlayer", "()Z");
+    g_bindings.is_dead = env->GetMethodID(g_bindings.iso_player, "isDead", "()Z");
     g_bindings.client_flag = env->GetStaticFieldID(
         g_bindings.game_client, "client", "Z");
     g_bindings.server_flag = env->GetStaticFieldID(
@@ -83,13 +90,13 @@ bool Initialize(JNIEnv* env) {
         "()Lzombie/characters/IsoPlayer;");
     g_bindings.is_no_clip = env->GetMethodID(
         g_bindings.iso_player, "isNoClip", "()Z");
-    g_bindings.set_no_clip_forced = env->GetMethodID(
-        g_bindings.iso_player, "setNoClip", "(ZZ)V");
+    g_bindings.set_no_clip = env->GetMethodID(
+        g_bindings.iso_player, "setNoClip", "(Z)V");
 
-    g_bindings.ready = !ClearException(env) &&
+    g_bindings.ready = !ClearException(env) && g_bindings.debug && g_bindings.is_local && g_bindings.is_dead &&
         g_bindings.client_flag != nullptr && g_bindings.server_flag != nullptr &&
         g_bindings.get_player != nullptr && g_bindings.is_no_clip != nullptr &&
-        g_bindings.set_no_clip_forced != nullptr;
+        g_bindings.set_no_clip != nullptr;
     return g_bindings.ready;
 }
 
@@ -104,26 +111,22 @@ PlayerMovementSessionMode ReadSessionMode(JNIEnv* env) {
     return PlayerMovementSessionMode::Local;
 }
 
-bool ForceNoClipOff(JNIEnv* env, jobject player) {
-    if (player == nullptr) return false;
-    env->CallVoidMethod(
-        player, g_bindings.set_no_clip_forced, JNI_FALSE, JNI_TRUE);
-    if (ClearException(env)) return false;
-    const bool no_clip_enabled = env->CallBooleanMethod(
-        player, g_bindings.is_no_clip) == JNI_TRUE;
-    if (ClearException(env)) return false;
-    g_no_clip_applied = no_clip_enabled;
-    return !no_clip_enabled;
+// A toggle belongs to one local player only. Preserve any state already set by the game.
+jweak g_owner = nullptr;
+bool g_original = false;
+
+void ForgetPlayer(JNIEnv* env) {
+    if (g_owner != nullptr) env->DeleteWeakGlobalRef(g_owner);
+    g_owner = nullptr;
+    g_no_clip_applied = false;
+    g_no_clip_requested = false;
 }
 
-bool ApplyNoClip(JNIEnv* env, jobject player) {
-    env->CallVoidMethod(
-        player, g_bindings.set_no_clip_forced, JNI_TRUE, JNI_TRUE);
+bool SetAndReadNoClip(JNIEnv* env, jobject player, bool enabled) {
+    env->CallVoidMethod(player, g_bindings.set_no_clip, enabled ? JNI_TRUE : JNI_FALSE);
     if (ClearException(env)) return false;
-    g_no_clip_applied = env->CallBooleanMethod(
-        player, g_bindings.is_no_clip) == JNI_TRUE;
-    if (ClearException(env)) return false;
-    return g_no_clip_applied;
+    const bool value = env->CallBooleanMethod(player, g_bindings.is_no_clip) == JNI_TRUE;
+    return !ClearException(env) && value == enabled;
 }
 
 }  // namespace
@@ -137,7 +140,6 @@ void UpdatePlayerMovementBridge() {
         g_status.session_mode = PlayerMovementSessionMode::Unknown;
         g_status.no_clip_available = false;
         g_status.no_clip_enabled = false;
-        g_status.network_state_ready = false;
         g_status.message = "人物移动桥接尚未初始化";
         return;
     }
@@ -145,71 +147,42 @@ void UpdatePlayerMovementBridge() {
     g_status.initialized = true;
     g_status.session_mode = ReadSessionMode(env);
 
-    jobject player = env->CallStaticObjectMethod(
-        g_bindings.iso_player, g_bindings.get_player);
-    if (player == nullptr || ClearException(env)) {
-        g_status.player_ready = false;
-        g_no_clip_applied = false;
-        g_status.no_clip_available = false;
+    jobject player = env->CallStaticObjectMethod(g_bindings.iso_player, g_bindings.get_player);
+    g_status.player_ready = !ClearException(env) && player != nullptr;
+    const bool local = g_status.session_mode == PlayerMovementSessionMode::Local;
+    const bool debug = local && env->GetStaticBooleanField(g_bindings.core, g_bindings.debug) == JNI_TRUE;
+    if (local && g_status.player_ready && !ClearException(env)) {
+        const bool owned = env->CallBooleanMethod(player, g_bindings.is_local) == JNI_TRUE;
+        const bool alive = !ClearException(env) && env->CallBooleanMethod(player, g_bindings.is_dead) != JNI_TRUE;
+        g_status.player_ready = !ClearException(env) && owned && alive;
+    }
+    g_status.no_clip_available = g_status.player_ready && local && debug;
+    if (!g_status.no_clip_available) {
+        ForgetPlayer(env);
         g_status.no_clip_enabled = false;
-        g_status.network_state_ready = false;
-        g_status.message = "等待进入存档并创建玩家";
+        g_status.message = !g_status.player_ready ? "等待存活的本机角色" :
+            (!local ? "联机穿墙请使用游戏原生管理菜单" : "穿墙需要游戏原生调试模式（-debug）");
         if (player != nullptr) env->DeleteLocalRef(player);
         return;
     }
-    g_status.player_ready = true;
 
-    if (g_status.session_mode == PlayerMovementSessionMode::MultiplayerClient) {
-        if (!g_no_clip_requested) {
-            const bool local_no_clip_disabled = ForceNoClipOff(env, player);
-            UpdatePlayerMovementStateBridge(
-                env, player, !local_no_clip_disabled);
-            const PlayerMovementStateStatus& state_status =
-                GetPlayerMovementStateStatus();
-            g_status.no_clip_available =
-                state_status.initialized && local_no_clip_disabled;
-            g_status.network_state_ready = state_status.ready_for_movement;
-            g_status.no_clip_enabled = false;
-            g_status.message = local_no_clip_disabled
-                ? state_status.message
-                : "无法关闭本地人物穿墙，服务器保护保持启用";
-            env->DeleteLocalRef(player);
-            return;
-        }
-        UpdatePlayerMovementStateBridge(env, player, g_no_clip_requested);
-        const PlayerMovementStateStatus& state_status =
-            GetPlayerMovementStateStatus();
-        g_status.no_clip_available = state_status.initialized;
-        g_status.network_state_ready = state_status.ready_for_movement;
-        if (!state_status.initialized) {
-            g_no_clip_requested = false;
-            ForceNoClipOff(env, player);
-            g_status.no_clip_enabled = false;
-            g_status.message = state_status.message;
-            env->DeleteLocalRef(player);
-            return;
-        }
-        if (g_no_clip_requested && !state_status.ready_for_movement) {
-            ForceNoClipOff(env, player);
-            g_status.no_clip_enabled = true;
-            g_status.message = state_status.message;
-            env->DeleteLocalRef(player);
-            return;
-        }
-    } else {
-        UpdatePlayerMovementStateBridge(env, player, false);
-        g_status.network_state_ready = false;
-        g_status.no_clip_available = true;
+    if (g_owner != nullptr && !env->IsSameObject(g_owner, player)) ForgetPlayer(env);
+    bool success = true;
+    if (g_no_clip_requested && g_owner == nullptr) {
+        g_original = env->CallBooleanMethod(player, g_bindings.is_no_clip) == JNI_TRUE;
+        if (!ClearException(env)) g_owner = env->NewWeakGlobalRef(player);
+        success = !ClearException(env) && g_owner != nullptr;
     }
-
-    if (g_no_clip_requested) {
-        ApplyNoClip(env, player);
-    } else {
-        ForceNoClipOff(env, player);
+    if (success && g_no_clip_requested) {
+        success = SetAndReadNoClip(env, player, true);
+        g_no_clip_applied = success;
+    } else if (!g_no_clip_requested && g_owner != nullptr) {
+        success = SetAndReadNoClip(env, player, g_original);
+        if (success) ForgetPlayer(env);
     }
     g_status.no_clip_enabled = g_no_clip_applied;
-    g_status.message = g_status.no_clip_enabled
-        ? "人物穿墙已启用" : "人物穿墙待命";
+    g_status.message = !success ? "人物穿墙状态未能应用或恢复" :
+        (g_no_clip_applied ? "人物穿墙已启用" : "人物穿墙待命");
     env->DeleteLocalRef(player);
 }
 
@@ -218,7 +191,7 @@ const PlayerMovementStatus& GetPlayerMovementStatus() {
 }
 
 void SetNoClipEnabled(bool enabled) {
-    g_no_clip_requested = enabled;
+    g_no_clip_requested = enabled && g_status.no_clip_available;
     g_status.no_clip_enabled = enabled && g_status.no_clip_available;
 }
 

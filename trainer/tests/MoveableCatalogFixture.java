@@ -12,8 +12,6 @@ import zombie.scripting.objects.ItemType;
 
 public final class MoveableCatalogFixture {
     public static void prepare() throws Exception {
-        zombie.core.random.RandStandard.INSTANCE.init();
-        zombie.core.random.RandLua.INSTANCE.init();
         GameServer.server=true;
         var mod=ScriptManager.class.getDeclaredField("currentLoadFileMod");mod.setAccessible(true);mod.set(null,"pz-vanilla");
         ScriptModule module=new ScriptModule(); module.name="Base";

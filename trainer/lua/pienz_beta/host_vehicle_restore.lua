@@ -12,7 +12,7 @@ function M.attach(h)
     end
     local function valid(r,p,expected)
         local s=h:session()
-        return expected and s.ready and s.player==expected.player and s.world==expected.world and s.cell==expected.cell and
+        return expected and s.ready and not s.online and s.player==expected.player and s.world==expected.world and s.cell==expected.cell and
             s.environment==expected.environment and s.connection==expected.connection and s.online==expected.online and
             getPlayer()==p and h:vehicleValid(r.vehicle,r.id) and h:permission('vehicle_restore')
     end
@@ -29,7 +29,6 @@ function M.attach(h)
                 found=item
             end
         end
-        -- Server inventory replication may replace the installed client proxy with a new instance.
         if found then r.item=found;return true end
         return false
     end
@@ -79,10 +78,11 @@ function M.attach(h)
         end
         handle.valid=function() return valid(record,p,expected) end
         handle.poll=function()
+            assert(handle.valid(),'VEHICLE_TARGET_CHANGED')
             if stage=='repair' then
                 if not started then
                     started=true;repairedAt=h:now();handle.submitted=true
-                    if isClient() then sendClientCommand(p,'vehicle','repair',{vehicle=v:getId()}) else v:repair() end
+                    v:repair()
                     return {waiting=true,submitted=true,detail='等待整车部件与锈迹恢复'}
                 end
                 if not repaired() then
@@ -90,7 +90,6 @@ function M.attach(h)
                     return {waiting=true,submitted=true,detail='等待整车部件与锈迹恢复'}
                 end
                 batteries=batteryParts(v);stage='uninstall'
-                if #batteries>0 then assert(h:capability('EditItem'),'BATTERY_CHARGE_NEEDS_EDITITEM') end
             end
             local r=batteries[index]
             if not r then finished=true;return {done=true,observed=true,submitted=true} end
@@ -104,7 +103,7 @@ function M.attach(h)
                 if not r then finished=true;return {done=true,observed=true,submitted=true} end
             end
             if not h:queueIdle() then return {waiting=true,submitted=true,detail='等待原版动作队列空闲'} end
-            assert(h:capability('EditItem') and r.part:getVehicle()==v,'BATTERY_TARGET_OR_PERMISSION_CHANGED')
+            assert(r.part:getVehicle()==v,'BATTERY_TARGET_CHANGED')
             if stage=='uninstall' then
                 require 'Vehicles/TimedActions/ISUninstallVehiclePart'
                 assert(installed(r) and p:getInventory():hasRoomFor(p,r.item),'BATTERY_UNINSTALL_UNAVAILABLE')
@@ -113,7 +112,6 @@ function M.attach(h)
             elseif stage=='charge' then
                 assert(held(r,p) and r.part:getInventoryItem()==nil,'BATTERY_TARGET_CHANGED')
                 r.item:setCurrentUsesFloat(1)
-                if isClient() then r.item:syncItemFields() end
                 current=install(r,p);stage='install'
             end
             return {waiting=true,submitted=true,detail='电瓶拆卸、充电与回装；取消后停止后续充电'}

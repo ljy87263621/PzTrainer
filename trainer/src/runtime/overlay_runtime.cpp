@@ -26,7 +26,6 @@
 #include "bridge/player_ammo_bridge.hpp"
 #include "bridge/player_weapon_reliability_bridge.hpp"
 #include "bridge/player_effect_bridge.hpp"
-#include "bridge/server_player_effect_bridge.hpp"
 #include "bridge/timed_action_bridge.hpp"
 #include "bridge/lua_script_bridge.hpp"
 #include "bridge/lua_feature_registry.hpp"
@@ -63,7 +62,6 @@
 #include "ui/menu_burn_reveal.hpp"
 #include "ui/menu_hotkey_selector.hpp"
 #include "ui/menu_startup_animation.hpp"
-#include "ui/teleport_cooldown_overlay.hpp"
 #include "ui/trainer_menu.hpp"
 #include "ui/pienz_page.hpp"
 
@@ -93,11 +91,8 @@ bridge::GateStatus g_last_gate_status = bridge::GateStatus::Initializing;
 bool g_logged_first_zombie_snapshot = false;
 bool g_logged_visible_bones = false;
 std::uint64_t g_last_health_restore_count = 0;
-std::uint64_t g_last_health_sync_count = 0;
 std::uint64_t g_last_ammo_refill_count = 0;
-std::uint64_t g_last_ammo_sync_count = 0;
 std::uint64_t g_last_weapon_unjam_count = 0;
-std::uint64_t g_last_weapon_unjam_sync_count = 0;
 bool g_native_model_chams_initialized = false;
 int g_last_model_chams_initialization_status = 0;
 int g_last_model_chams_status = -1;
@@ -611,7 +606,6 @@ BOOL WINAPI HookedSwapBuffers(HDC device_context) {
                 g_last_item_spawn_status = item_spawn.message;
             }
             bridge::UpdateExperienceBridge();
-            bridge::UpdateServerPlayerEffectBridge();
             bridge::UpdatePlayerEffectBridge();
             bridge::UpdatePlayerResourceBridge();
             bridge::UpdatePlayerAmmoBridge();
@@ -621,38 +615,24 @@ BOOL WINAPI HookedSwapBuffers(HDC device_context) {
             bridge::UpdateFarmingModeBridge();
             bridge::UpdateTimedActionBridge();
             const bridge::PlayerAmmoStatus& ammo = bridge::GetPlayerAmmoStatus();
-            if (ammo.refill_count != g_last_ammo_refill_count ||
-                ammo.server_sync_count != g_last_ammo_sync_count) {
+            if (ammo.refill_count != g_last_ammo_refill_count) {
                 Log("Player ammo: " + ammo.message +
                     " ammo=" + std::to_string(ammo.current_ammo) + "/" +
                     std::to_string(ammo.maximum_ammo) +
-                    " refills=" + std::to_string(ammo.refill_count) +
-                    " serverSyncs=" + std::to_string(ammo.server_sync_count));
+                    " refills=" + std::to_string(ammo.refill_count));
                 g_last_ammo_refill_count = ammo.refill_count;
-                g_last_ammo_sync_count = ammo.server_sync_count;
             }
-            const bridge::PlayerWeaponReliabilityStatus& reliability =
-                bridge::GetPlayerWeaponReliabilityStatus();
-            if (reliability.unjam_count != g_last_weapon_unjam_count ||
-                reliability.server_sync_count !=
-                    g_last_weapon_unjam_sync_count) {
+            const auto& reliability = bridge::GetPlayerWeaponReliabilityStatus();
+            if (reliability.unjam_count != g_last_weapon_unjam_count) {
                 Log("Weapon reliability: " + reliability.message +
-                    " unjams=" + std::to_string(reliability.unjam_count) +
-                    " serverSyncs=" +
-                    std::to_string(reliability.server_sync_count));
+                    " unjams=" + std::to_string(reliability.unjam_count));
                 g_last_weapon_unjam_count = reliability.unjam_count;
-                g_last_weapon_unjam_sync_count =
-                    reliability.server_sync_count;
             }
-            const bridge::PlayerHealthStatus& health =
-                bridge::GetPlayerHealthStatus();
-            if (health.restore_count != g_last_health_restore_count ||
-                health.server_sync_count != g_last_health_sync_count) {
+            const auto& health = bridge::GetPlayerHealthStatus();
+            if (health.restore_count != g_last_health_restore_count) {
                 Log("Player health: " + health.message +
-                    " restores=" + std::to_string(health.restore_count) +
-                    " serverSyncs=" + std::to_string(health.server_sync_count));
+                    " restores=" + std::to_string(health.restore_count));
                 g_last_health_restore_count = health.restore_count;
-                g_last_health_sync_count = health.server_sync_count;
             }
         }
         bridge::ApplyPendingLuaFeatureWrites();
@@ -805,7 +785,6 @@ BOOL WINAPI HookedSwapBuffers(HDC device_context) {
             features::visual::DrawVehicleEsp(esp_frame, vehicle_visual_settings);
         }
         features::visual::DrawWeaponRay();
-        ui::DrawTeleportCooldownOverlay();
 
         ui::DrawTrainerMenu(g_menu_visible, frame);
         bridge::DrawLuaAimRange();

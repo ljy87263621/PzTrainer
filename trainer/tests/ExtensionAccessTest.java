@@ -1,75 +1,95 @@
 package pztrainer.extensions;
 
+import java.util.HashSet;
+
 public final class ExtensionAccessTest {
     private static int count;
     private static void check(boolean value, String message) {
         if (!value) throw new AssertionError(message);
         count++;
     }
+
+    private static ExtensionAccess.State state(GameSession mode, boolean inventory, boolean vehicles) {
+        return new ExtensionAccess.State(mode, true, inventory, vehicles, true, true, true);
+    }
+
     public static void main(String[] args) {
-        var solo = new ExtensionAccess.State(false, true, true, false, false, true, true);
-        var online = new ExtensionAccess.State(true, true, true, false, false, true, true);
-        var privileged = new ExtensionAccess.State(true, true, true, true, true, true, true);
-        var disconnected = new ExtensionAccess.State(true, false, false, false, false, false, false);
-        var walking = new ExtensionAccess.State(true, true, true, false, false, false, false);
-        check(solo.filter(2047) == 2047, "solo features remain available");
-        check(online.filter(2047) == (2047 & ~(32 | 256)), "ordinary online session keeps PlayerDamage-backed body protection");
-        check(privileged.filter(2047) == (2047 & ~32), "server-granted capabilities enable body and invisibility");
-        check(disconnected.filter(2047) == 0, "disconnect suppresses all continuous gameplay writes");
-        check(!walking.reason("flag:1024").isEmpty(), "physics requires local vehicle authority");
-        check(!walking.reason("vehicle_start").isEmpty(), "online start requires driving seat");
-        check(walking.reason("vehicle_repair").isEmpty(), "nearby vehicle repair remains available");
-        check(online.reason("buckets").isEmpty(), "bucket synchronization online");
-        check(online.reason("flag:16").isEmpty(), "body stiffness uses PlayerDamage and does not require CanModifyBodyStats");
-        check(online.reason("containers_reroll").isEmpty(), "batched container requests online");
-        check(online.reason("pienz_corpses_loaded").isEmpty(), "PienZ loaded corpse cleanup is registered");
-        check(online.reason("pienz_zombie_useless").isEmpty(), "PienZ zombie state action is registered");
-        check(online.reason("pienz_teleport").isEmpty(), "PienZ tile teleport action is registered");
-        check(online.reason("pienz_noclip").isEmpty(), "PienZ noclip action is registered");
-        check(online.reason("pienz_vehicle_select").isEmpty(), "PienZ vehicle target action is registered");
-        check(online.reason("pienz_vehicle_key").isEmpty(), "PienZ vehicle key transaction is registered");
-        check(online.reason("pienz_player_needs").isEmpty(), "PienZ needs scheduler action is registered");
-        check(online.reason("pienz_vehicle_repair").isEmpty(), "PienZ vehicle repair action is registered");
-        check(online.reason("pienz_vehicle_remove").isEmpty(), "PienZ vehicle removal action is registered");
-        check(online.reason("pienz_item_spawn").isEmpty(), "PienZ item spawn action is registered");
-        check(online.reason("pienz_instant_actions").isEmpty(), "PienZ instant actions action is registered");
-        check(online.reason("pienz_instant_transfers").isEmpty(), "PienZ instant transfers action is registered");
-        check(online.reason("pienz_container_job").isEmpty(), "PienZ container job action is registered");
-        check(online.reason("pienz_fishing").isEmpty(), "PienZ fishing action is registered");
-        check(online.reason("pienz_fishing_catalog").isEmpty(), "PienZ fishing catalog action is registered");
-        check(online.reason("pienz_catalog_refresh").isEmpty(), "PienZ catalog refresh action is registered");
-        check(online.reason("pienz_build_preview").isEmpty(), "PienZ build preview action is registered");
-        check(online.reason("pienz_build_action").isEmpty(), "PienZ build action is registered");
-        check(online.reason("pienz_player_info_refresh").isEmpty(), "PienZ player info snapshot action is registered");
-        check(online.reason("pienz_object_scan").isEmpty(), "PienZ object scan action is registered");
-        check(online.reason("pienz_object_pick").isEmpty(), "PienZ object picker action is registered");
-        check(online.reason("pienz_map_geometry").isEmpty(), "PienZ map geometry action is registered");
-        check(online.reason("pienz_entity_snapshot").isEmpty(), "PienZ entity snapshot action is registered");
-        check(online.reason("pienz_refill_fluid").isEmpty(), "PienZ fluid refill action is registered");
-        check(online.reason("pienz_equipped_clothes").isEmpty(), "PienZ equipped clothes action is registered");
-        check(online.reason("pienz_unlimited_ammo").isEmpty(), "PienZ unlimited ammo action is registered");
-        check(!solo.reason("pienz_zombie_useless").isEmpty(), "PienZ zombie state requires an online connection");
-        check(!solo.reason("pienz_teleport").isEmpty(), "PienZ tile teleport requires an online connection");
-        check(!solo.reason("pienz_noclip").isEmpty(), "PienZ noclip requires an online connection");
-        check(!solo.reason("pienz_player_needs").isEmpty(), "PienZ needs scheduler requires an online connection");
-        check(!solo.reason("pienz_vehicle_repair").isEmpty(), "PienZ vehicle repair requires an online connection");
-        check(!solo.reason("pienz_vehicle_remove").isEmpty(), "PienZ vehicle removal requires an online connection");
-        check(!solo.reason("pienz_item_spawn").isEmpty(), "PienZ item spawn requires an online connection");
-        check(!solo.reason("pienz_instant_transfers").isEmpty(), "PienZ instant transfers requires an online connection");
-        check(!solo.reason("pienz_build_preview").isEmpty(), "PienZ build preview requires an online connection");
-        check(!solo.reason("pienz_build_action").isEmpty(), "PienZ build action requires an online connection");
-        check(!solo.reason("pienz_equipped_clothes").isEmpty(), "PienZ equipped clothes requires an online connection");
-        check(!solo.reason("pienz_unlimited_ammo").isEmpty(), "PienZ unlimited ammo requires an online connection");
-        check(online.reason("creator_name").isEmpty(), "multiplayer creation allowed");
-        check(online.reason("creator_skill").isEmpty(), "creation skills are not cleared just for client mode");
-        check(!online.reason("creator_world").isEmpty(), "server controls world parameters");
-        check(solo.reason("creator_world").isEmpty(), "offline new-world editing allowed");
-        check(!online.reason("flag:2048").isEmpty(), "unknown flags rejected");
-        check(!online.reason("unknown").isEmpty(), "unknown commands rejected");
-        for (String removed : new String[]{"tile_inspect", "tile_toggle", "tile_unlock", "tile_remove", "tile_glass", "tile_fire", "tile_throwable", "animal_remove", "animal_rename", "sound"})
-            check(online.reason(removed).equals("未知功能"), "removed command rejected: " + removed);
-        check(online.snapshot().contains("flag:32\t该全局开关"), "UI receives exact disabled reason");
-        check(solo.snapshot().contains("flag:32\t\n"), "returning offline clears disabled reason");
+        // A pending or stale connection must never turn into a single-player session.
+        for (int bits = 0; bits < 64; ++bits) {
+            boolean server = (bits & 1) != 0, client = (bits & 2) != 0, connection = (bits & 4) != 0;
+            boolean connected = (bits & 8) != 0, owner = (bits & 16) != 0, admin = (bits & 32) != 0;
+            var mode = GameSession.classify(server, client, connection, connected, owner, admin);
+            if (!server && !client && !connection) check(mode == GameSession.SOLO, "solo " + bits);
+            else if (!server && client && connection && connected) {
+                check(mode == (owner ? GameSession.COOP : admin ? GameSession.ADMIN : GameSession.CLIENT),
+                    "connected identity " + bits);
+            } else check(mode == GameSession.UNAVAILABLE, "transitional identity " + bits);
+        }
+
+        for (GameSession mode : GameSession.values()) {
+            for (boolean debug : new boolean[]{false, true}) for (boolean allowed : new boolean[]{false, true}) {
+                boolean local = mode == GameSession.SOLO && debug;
+                boolean permittedHost = (mode == GameSession.ADMIN || mode == GameSession.COOP) && allowed;
+                check(mode.nativeOptionRestriction(false, debug, allowed).isEmpty() == local, "build " + mode);
+                check(mode.nativeOptionRestriction(true, debug, allowed).isEmpty() == (local || permittedHost),
+                    "instant timed actions " + mode);
+            }
+        }
+        var solo = state(GameSession.SOLO, false, false);
+        var walking = new ExtensionAccess.State(GameSession.SOLO, true, true, true, false, false, false);
+        var guest = state(GameSession.CLIENT, true, true);
+        var disconnected = state(GameSession.UNAVAILABLE, true, true);
+        var menu = new ExtensionAccess.State(GameSession.SOLO, false, true, true, true, true, true);
+        check(solo.filter(-1) == 2047, "solo flags mask unknown bits");
+        check(walking.filter(2047) == 255, "debug, driver and local vehicle physics gates");
+        check(state(GameSession.SOLO, true, true).reason("flag:256").isEmpty(), "native debug");
+        check(new ExtensionAccess.State(GameSession.SOLO, true, true, true, true, false, true)
+            .filter(1536) == 512, "towed or remote physics");
+        check(guest.filter(-1) == 0 && disconnected.filter(-1) == 0 && menu.filter(-1) == 0, "inactive flags");
+        var unique = new HashSet<String>();
+        for (String action : ExtensionAccess.ACTIONS) {
+            check(unique.add(action), "duplicate action " + action);
+            check(solo.reason(action).isEmpty(), "missing solo action " + action);
+            check(!guest.reason(action).isEmpty(), "ordinary client " + action);
+            check(!disconnected.reason(action).isEmpty(), "disconnected " + action);
+            check(menu.reason(action).isEmpty() == action.startsWith("creator_"), "creation stage " + action);
+        }
+        for (var mode : new GameSession[]{GameSession.COOP, GameSession.ADMIN}) {
+            var host = state(mode, false, false);
+            var items = state(mode, true, false);
+            var mechanic = state(mode, false, true);
+            var full = state(mode, true, true);
+            check(host.filter(-1) == 0 && mechanic.filter(-1) == 0, "no item permission " + mode);
+            check(items.filter(-1) == 12 && full.filter(-1) == 12, "item flags " + mode);
+            for (String action : new String[]{"buckets", "pienz_refill_fluid"}) {
+                check(items.reason(action).isEmpty() && !mechanic.reason(action).isEmpty(), "item " + action);
+            }
+            for (String action : new String[]{"vehicle_repair", "vehicle_fuel"}) {
+                check(mechanic.reason(action).isEmpty() && !items.reason(action).isEmpty(), "mechanic " + action);
+            }
+            for (String action : new String[]{"creator_world", "vehicle_start", "vehicle_teleport",
+                    "containers_clear", "containers_reroll", "corpses", "pienz_corpses_loaded",
+                    "pienz_vehicle_key", "pienz_instant_actions"})
+                check(!full.reason(action).isEmpty(), "offline only " + action);
+            for (String action : new String[]{"creator_refresh", "creator_name", "pienz_player_info_refresh",
+                    "pienz_vehicle_select", "pienz_catalog_refresh", "pienz_entity_snapshot",
+                    "pienz_object_scan", "pienz_object_pick", "pienz_map_geometry", "pienz_build_preview", "item_esp"})
+                check(host.reason(action).isEmpty(), "host display " + action);
+        }
+        for (String key : new String[]{null, "", "unknown", "flag:2048", "flag:3", "tile_inspect",
+                "tile_toggle", "tile_unlock", "tile_remove", "tile_glass", "tile_fire", "tile_throwable",
+                "animal_remove", "animal_rename", "sound", "pienz_zombie_useless", "pienz_teleport",
+                "pienz_noclip", "pienz_player_needs", "pienz_vehicle_repair", "pienz_vehicle_remove",
+                "pienz_item_spawn", "pienz_instant_transfers", "pienz_container_job", "pienz_fishing",
+                "pienz_fishing_catalog", "pienz_build_action", "pienz_equipped_clothes", "pienz_unlimited_ammo"}) {
+            check(!ExtensionAccess.known(key) && !solo.reason(key).isEmpty(), "unknown action " + key);
+            check(!ExtensionRuntime.command(key, "", 1), "retired command queued " + key);
+        }
+        check(!ExtensionRuntime.command("item_esp", "", 1), "item ESP is a setting");
+        check(!ExtensionRuntime.command("flag:1", "", 1), "flags are settings");
+        check(!guest.reason("item_esp").isEmpty() && !menu.reason("item_esp").isEmpty(), "ESP access");
+        check(solo.snapshot().contains("item_esp\t\n"), "native status enabled");
+        check(guest.snapshot().contains("item_esp\t" + guest.reason("item_esp") + "\n"), "native disabled reason");
         System.out.println("Extension session access: " + count + " checks passed");
     }
 }

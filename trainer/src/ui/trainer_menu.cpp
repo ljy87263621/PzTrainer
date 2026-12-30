@@ -25,13 +25,13 @@
 #include "ui/color_picker.hpp"
 #include "ui/character_status.hpp"
 #include "ui/components.hpp"
-#include "ui/corpse_payload_panel.hpp"
 #include "ui/experience_editor.hpp"
 #include "ui/farming/farming_page.hpp"
 #include "ui/creation/character_creation_page.hpp"
 #include "ui/vehicle/vehicle_control_page.hpp"
 #include "ui/world/world_interaction_page.hpp"
 #include "ui/glass_blur.hpp"
+#include "ui/item_esp_page.hpp"
 #include "ui/item_generator.hpp"
 #include "ui/lua_page.hpp"
 #include "ui/model_effect_controls.hpp"
@@ -62,6 +62,7 @@ enum class Page {
     Rage,
     Legit,
     Visual,
+    ItemEsp,
     WorldVisual,
     Character,
     Items,
@@ -89,10 +90,11 @@ struct SearchResult {
     int visual_category = -1;
 };
 
-constexpr std::array<SearchEntry, 14> kSearchEntries{{
+constexpr std::array<SearchEntry, 15> kSearchEntries{{
     {"Rage", "rage 暴力自瞄 自动瞄准 自动开枪 静默瞄准", Page::Rage},
     {"Legit", "legit 辅助瞄准 平滑 精度", Page::Legit},
     {"视觉 ESP", "视觉 esp 僵尸 玩家 动物 载具 透视 方框 骨骼", Page::Visual},
+    {"物品 ESP", "物品ESP 物资 物品透视 地面物品 容器物品 物品黑名单 显示名称 显示图标 仅实际可见 显示范围 最大显示条目 ESP 颜色 item esp item_esp loot blacklist", Page::ItemEsp},
     {"世界视觉", "世界视觉 伪白天 暗区 天气 雾 地图迷雾 降水 枪口射线", Page::WorldVisual},
     {"角色状态", "角色状态 无限生命 无敌 穿墙 地图传送 体力 耐久 子弹 状态效果 暴击 近战 背包 修复 衣物 肌肉 隐身 水桶", Page::Character},
     {"物品生成", "物品生成 道具 武器 弹药 vhs cd 录像带 录影带 光盘 节目", Page::Items},
@@ -145,6 +147,7 @@ const char* PageTitle() {
         case Page::Rage: return "Rage";
         case Page::Legit: return "Legit";
         case Page::Visual: return settings::Translate("视觉");
+        case Page::ItemEsp: return settings::Translate("物品 ESP");
         case Page::WorldVisual: return settings::Translate("世界视觉");
         case Page::Character: return settings::Translate("角色状态");
         case Page::Items: return settings::Translate("物品生成");
@@ -246,8 +249,9 @@ void DrawSidebar() {
     ImGui::Dummy(ImVec2(0.0f, U(11.0f)));
     DrawSidebarSectionLabel("视觉");
     ImGui::Dummy(ImVec2(0.0f, 2.0f));
-    navigation::BeginGroup("VisualNavigation", 2);
+    navigation::BeginGroup("VisualNavigation", 3);
     SidebarNav("视觉 ESP", navigation::Icon::Eye, Page::Visual);
+    SidebarNav("物品 ESP", navigation::Icon::Package, Page::ItemEsp);
     SidebarNav("世界视觉", navigation::Icon::World, Page::WorldVisual);
     navigation::EndGroup();
 
@@ -887,6 +891,7 @@ void DrawContent(const bridge::FrameSnapshot& frame) {
         case Page::Rage: DrawAimbotPage(AimbotPage::Rage); break;
         case Page::Legit: DrawAimbotPage(AimbotPage::Legit); break;
         case Page::Visual: DrawVisualPage(); break;
+        case Page::ItemEsp: DrawItemEspPage(); break;
         case Page::WorldVisual: DrawWorldVisual(); break;
         case Page::Character: DrawCharacterStatus(); break;
         case Page::Items: DrawItemGenerator(frame); break;
@@ -1129,14 +1134,11 @@ void DrawTrainerMenu(std::atomic_bool& visible, const bridge::FrameSnapshot& fra
     DrawShellSeparators(host_minimum, host_size);
 
     ImGui::End();
-    DrawCorpsePayloadPanel(
-        host_minimum, host_maximum,
-        requested_visible && g_page == Page::Items &&
-            IsCorpsePayloadSchemeActive());
     DrawSteamProfilePopup(requested_visible);
     DrawDetachedPreviewWindow(host_minimum, host_size);
     ImGui::PopStyleVar();
     DrawColorPickerOverlay(requested_visible, host_minimum, host_maximum);
+    if (g_page == Page::ItemEsp) ApplyItemEspColorEdit();
 }
 
 }  // namespace pztrainer::ui

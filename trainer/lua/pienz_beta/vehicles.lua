@@ -63,6 +63,7 @@ function M.new(host,engine)
     end
     function v:submit(action,epoch)
         if not actions[action] then return -3 end
+        if engine:observe().online then return -4 end
         local info,r=self:target()
         if not info then return -4 end
         if not host:vehiclePermission(action,r.vehicle) then return -4 end
@@ -74,19 +75,15 @@ function M.new(host,engine)
             if not allowed then t:finish("FAILED",t.evidence,reason);return end
             local part=plan[index]
             if not part then
-                local phase=#plan==0 and "FAILED" or ((t.skipped>0 or t.failed>0) and "PARTIAL" or
-                    (engine.session.online and "SUBMITTED_UNCONFIRMED" or "SUCCEEDED"))
-                t:finish(phase,t.evidence,#plan==0 and "NO_COMPATIBLE_PARTS" or
-                    (engine.session.online and "SERVER_RESULT_UNCONFIRMED" or ""))
+                local phase=#plan==0 and "FAILED" or ((t.skipped>0 or t.failed>0) and "PARTIAL" or "SUCCEEDED")
+                t:finish(phase,t.evidence,#plan==0 and "NO_COMPATIBLE_PARTS" or "")
                 return
             end
             t.irreversible=true
             local submitted,observed=host:vehicleStep(r.vehicle,action,part)
             if submitted then
                 t.submitted=t.submitted+1
-                if not engine.session.online then
-                    if observed then t.observed=t.observed+1;t.evidence="LOCAL_APPLIED" else t.failed=t.failed+1 end
-                end
+                if observed then t.observed=t.observed+1;t.evidence="LOCAL_APPLIED" else t.failed=t.failed+1 end
             else t.skipped=t.skipped+1 end
             index=index+1
         end)

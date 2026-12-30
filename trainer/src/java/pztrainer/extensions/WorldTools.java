@@ -18,9 +18,7 @@ import zombie.network.GameClient;
 
 final class WorldTools {
     static String execute(IsoPlayer player, String action, int radius) {
-        if (action.equals("pienz_corpses_loaded")) return removeLoadedZombieCorpses();
-        if (GameClient.client && (action.equals("containers_clear") || action.equals("containers_reroll")))
-            return ContainerOperations.begin(player, radius, action.equals("containers_reroll"));
+        if (GameClient.client) throw new IllegalStateException("世界清理仅支持单机存档");
         if (!action.equals("corpses") && !action.equals("containers_clear") && !action.equals("containers_reroll"))
             throw new IllegalArgumentException("未知世界操作");
         int count = 0;
@@ -55,6 +53,7 @@ final class WorldTools {
     // Ported from PienZ CorpseRemoval: scan only already-loaded chunks and
     // revalidate every identity immediately before the destructive call.
     static String removeLoadedZombieCorpses() {
+        if (GameClient.client) throw new IllegalStateException("尸体清理仅支持单机存档");
         IsoWorld world = IsoWorld.instance;
         IsoCell cell = world == null ? null : world.currentCell;
         if (cell == null || cell.chunkMap == null)

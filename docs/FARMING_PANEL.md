@@ -1,5 +1,7 @@
 # 农业面板与联机 API 审计
 
+> 本文记录旧版实现。42.23.0 的可用功能、权限和移除项见[功能 Index](FEATURE_INDEX_42_23.md)。
+
 ## 审计结论
 
 当前安装版本的原版农业系统提供了普通客户端可调用的同步入口：`CFarmingSystem:sendCommand` 把命令送入 `CGlobalObjectSystem` / `SGlobalObjectNetwork`，服务器由 `SGlobalObjects` 转交给 `SFarmingSystem:OnClientCommand`，最后进入 `media/lua/server/Farming/farmingCommands.lua`。在该命令分发和农业处理代码中，未发现显式管理员判断、`UseFarmingCheat` 或 `Role.hasCapability` 检查。

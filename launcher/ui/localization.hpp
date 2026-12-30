@@ -77,13 +77,13 @@ inline const LocalizedText& TextFor(Language language) {
         L"– Feature menu hotkey: Insert", L"Load", L"The game will be launched automatically",
         L"Injection successful", L"Back", L"About",
         L"This software is completely free.\nIf you paid for it, you were scammed.",
-        L"Language"}, L"- PienZ compatibility test", L"- Farming test.1 (2026-10-23)");
+        L"Language"}, L"- Project Zomboid 42.23.0 (Beta)", L"- Farming test.1 (2026-10-23)");
     static constexpr LocalizedText chinese = CompatibilityLabel({
         L"分支：", L"稳定版", L"目标：", L"菜单：", L"当前版本",
         L"- Beta 版本 1.0.2 beta1", L"– 本地游戏进程检测", L"– 自动启动游戏", L"– 启动状态实时反馈",
         L"– 功能菜单快捷键：Insert", L"加载", L"游戏将自动启动", L"注入成功", L"返回", L"关于",
         L"此软件完全免费。\n如果你是购买的，说明你被骗了。",
-        L"语言"}, L"- PienZ 兼容测试 (v1.0.2 beta1)", L"- 农业测试版 test.1 (2026-10-23)");
+        L"语言"}, L"- 适配游戏 42.23.0 (Beta)", L"- 农业测试版 test.1 (2026-10-23)");
     static constexpr LocalizedText russian = CompatibilityLabel({
         L"Ветка:", L"Стабильная", L"Цель:", L"Меню:", L"Текущая версия",
         L"- Бета-версия 1.0.2 beta1", L"– Поиск локального процесса игры",
@@ -91,7 +91,7 @@ inline const LocalizedText& TextFor(Language language) {
         L"– Горячая клавиша меню: Insert", L"Загрузить", L"Игра будет запущена автоматически",
         L"Инъекция выполнена", L"Назад", L"О программе",
         L"Это программное обеспечение полностью бесплатно.\nЕсли вы заплатили за него, вас обманули.",
-        L"Язык"}, L"- PienZ compatibility test", L"- Farming test.1 (2026-10-23)");
+        L"Язык"}, L"- Project Zomboid 42.23.0 (Beta)", L"- Farming test.1 (2026-10-23)");
     static constexpr LocalizedText german = CompatibilityLabel({
         L"Zweig:", L"Stable", L"Ziel:", L"Menü:", L"Aktuelle Version",
         L"- Beta-Version 1.0.2 beta1", L"– Lokale Spielprozesserkennung",
@@ -99,7 +99,7 @@ inline const LocalizedText& TextFor(Language language) {
         L"– Menü-Hotkey: Insert", L"Laden", L"Das Spiel wird automatisch gestartet",
         L"Injection erfolgreich", L"Zurück", L"Info",
         L"Diese Software ist vollständig kostenlos.\nWenn Sie dafür bezahlt haben, wurden Sie betrogen.",
-        L"Sprache"}, L"- PienZ compatibility test", L"- Farming test.1 (2026-10-23)");
+        L"Sprache"}, L"- Project Zomboid 42.23.0 (Beta)", L"- Farming test.1 (2026-10-23)");
 
     switch (language) {
     case Language::Chinese: return chinese;

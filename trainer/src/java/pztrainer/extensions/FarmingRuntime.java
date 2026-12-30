@@ -15,7 +15,6 @@ import zombie.characters.IsoPlayer;
 import zombie.iso.IsoCell;
 import zombie.iso.IsoWorld;
 import zombie.network.GameClient;
-import zombie.network.GameServer;
 
 /** Runs the agriculture editor only on PZ's main thread. */
 public final class FarmingRuntime {
@@ -32,13 +31,19 @@ public final class FarmingRuntime {
     private static LuaClosure program;
     private static KahluaTable state;
 
-    private record Request(long id, String operation, String payload, boolean confirmation) {}
+    private record Request(long id, String operation, String payload, boolean confirmation,
+                           IsoPlayer player, Object environment, Object connection) {}
 
     private FarmingRuntime() {}
 
     public static void update(boolean safe, boolean menu) {
         safeMode = safe;
         requestedMenu = menu;
+        String compatibility = GameCompatibility.failure();
+        if (!compatibility.isEmpty()) {
+            published = compatibility + "\u001d";
+            return;
+        }
         if (!MainThread.isRunning()) {
             published = "游戏主线程尚未就绪\u001d";
             return;
@@ -57,7 +62,8 @@ public final class FarmingRuntime {
             !(operation.equals("preview") || operation.equals("execute") ||
               operation.equals("cancel"))) return false;
         long id = commandSequence.incrementAndGet();
-        return pending.compareAndSet(null, new Request(id, operation, payload, confirmation));
+        return pending.compareAndSet(null, new Request(id, operation, payload, confirmation,
+            IsoPlayer.getInstance(), LuaManager.env, GameClient.connection));
     }
 
     public static String snapshot() {
@@ -67,25 +73,31 @@ public final class FarmingRuntime {
     private static void run() {
         Request request = null;
         try {
+            request = pending.getAndSet(null);
+            if (LuaManager.env == null || LuaManager.thread == null ||
+                    LuaManager.thread.debugOwnerThread != Thread.currentThread()) {
+                published = "等待游戏 Lua 主线程\u001d";
+                return;
+            }
             IsoPlayer player = IsoPlayer.getInstance();
-            IsoCell cell = player == null ? null : player.getCell();
-            boolean online = GameClient.client && !GameServer.server;
-            boolean ready = player != null && !player.isDead() && cell != null &&
-                (!online || NetworkTools.connected());
-            KahluaTable context = context(player, cell, ready, online);
+            GameSession session = GameSession.current();
+            boolean online = GameClient.client;
+            boolean ready = session.supported() && GameSession.activeLocalPlayer(player);
+            KahluaTable context = context(ready ? player : null, ready ? player.getCell() : null, ready, online);
+            context.rawset("canFarm", session.permits(zombie.characters.Capability.UseFarmingCheat));
             invoke("tick", "", context, online);
 
-            request = pending.getAndSet(null);
             if (request == null) return;
+            if (request.player != player || request.environment != LuaManager.env || request.connection != GameClient.connection)
+                throw new IllegalStateException("会话已改变，农业操作已取消");
             String payload = request.payload;
             if (request.operation.equals("execute"))
                 payload += "\t" + (request.confirmation ? "1" : "0");
             invoke(request.operation, payload, context, online);
-            acknowledgedCommand.set(request.id);
         } catch (RuntimeException | LinkageError failure) {
-            if (request != null) acknowledgedCommand.set(request.id);
             published = "农业操作失败：" + clean(failure.getMessage()) + "\u001d" + detail();
         } finally {
+            if (request != null) acknowledgedCommand.set(request.id);
             queued.set(false);
         }
     }
@@ -141,7 +153,7 @@ public final class FarmingRuntime {
         if (LuaManager.env == null || LuaManager.platform == null)
             throw new IllegalStateException("PZ Lua 环境尚未加载");
         if (program == null || programEnvironment != LuaManager.env) {
-            program = LuaCompiler.loadstring(source, "@pztrainer/farming.lua", LuaManager.env);
+            program = LuaCompiler.loadis(new pztrainer.lua.Utf8ByteReader(source), "@pztrainer/farming.lua", LuaManager.env);
             programEnvironment = LuaManager.env;
         }
     }

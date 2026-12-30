@@ -34,11 +34,11 @@ public final class LuaFollowupApiTest {
         method("zombie.iso.objects.IsoDeadBody","isAnimal",boolean.class);
         method("zombie.iso.IsoGridSquare","getDeadBodys",List.class);
         method("zombie.iso.IsoGridSquare","removeCorpse",void.class,c("zombie.iso.objects.IsoDeadBody"),boolean.class);
-        method("zombie.Lua.LuaManager$GlobalObject","sendItemStats",void.class,item);
+        method("zombie.characters.IsoPlayer","isBuildCheat",boolean.class);
         method("zombie.Lua.LuaManager$GlobalObject","isItemTransactionRejected",boolean.class,byte.class);
         method("zombie.Lua.LuaManager$GlobalObject","isActionRejected",boolean.class,p,byte.class);
         method("zombie.characters.Role","hasCapability",boolean.class,c("zombie.iso.IsoMovingObject"),c("zombie.characters.Capability"));
-        for (String name:List.of("UseFishingCheat","UseTimedActionInstantCheat","UseBuildCheat","EditItem")) {
+        for (String name:List.of("UseTimedActionInstantCheat","UseBuildCheat","EditItem")) {
             if (!Modifier.isStatic(c("zombie.characters.Capability").getField(name).getModifiers())) throw new AssertionError(name);checks++;
         }
         System.out.println("Follow-up exact game API checks passed: "+checks);

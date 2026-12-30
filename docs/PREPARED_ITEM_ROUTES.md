@@ -1,5 +1,7 @@
 # v1.0.1 Hotfix1：家具与录制节目的生成路径
 
+> 本文记录旧版实现。42.23.0 的可用功能、权限和移除项见[功能 Index](FEATURE_INDEX_42_23.md)。
+
 本修复由 v1.0.1 beta1 提升为 v1.0.1 Hotfix1 Stable，进入 `main`；`beta` 保留为默认开发线。复用已验证的 beta1 VMP DLL，仅更新 Launcher 版本及分支显示；保留旧成品。本轮不创建 Release/tag。
 
 ## 问题与修正

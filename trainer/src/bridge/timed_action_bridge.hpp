@@ -7,7 +7,6 @@ namespace pztrainer::bridge {
 struct TimedActionStatus {
     bool initialized = false;
     bool player_ready = false;
-    bool multiplayer = false;
     bool available = false;
     bool enabled = false;
     bool applied = false;

@@ -1,12 +1,18 @@
 param(
     [ValidateSet('Task','Fluids','Containers','Vehicle','Host','UI','All')][string]$Suite = 'All',
     [string]$GameRoot = $env:PZ_GAME_ROOT,
-    [string]$JdkRoot = $env:PZ_JDK_ROOT
+    [string]$JdkRoot = $env:PZ_JDK_ROOT,
+    [string]$OutputRoot
 )
 $ErrorActionPreference = 'Stop'
 if (-not $GameRoot -or -not $JdkRoot) { throw 'Set PZ_GAME_ROOT/PZ_JDK_ROOT or pass -GameRoot/-JdkRoot.' }
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$output = Join-Path $repoRoot ('artifacts\beta-migration-tests\' + [Guid]::NewGuid().ToString('N'))
+$GameRoot = (Resolve-Path -LiteralPath $GameRoot).Path
+$JdkRoot = (Resolve-Path -LiteralPath $JdkRoot).Path
+if (-not $OutputRoot) { $OutputRoot = Join-Path $repoRoot 'artifacts\beta-migration-tests' }
+$output = Join-Path $OutputRoot ([Guid]::NewGuid().ToString('N'))
+& python (Join-Path $PSScriptRoot 'build-pienz-lua.py') --check
+if ($LASTEXITCODE -ne 0) { throw 'Lua bundle verification failed.' }
 New-Item -ItemType Directory -Path $output -Force | Out-Null
 $gameJar = Join-Path $GameRoot 'projectzomboid.jar'
 & (Join-Path $JdkRoot 'bin\javac.exe') -encoding UTF-8 -cp $gameJar -d $output `
@@ -14,7 +20,9 @@ $gameJar = Join-Path $GameRoot 'projectzomboid.jar'
     (Join-Path $repoRoot 'trainer\tests\LuaBetaApiTest.java') `
     (Join-Path $repoRoot 'trainer\src\java\pztrainer\lua\Utf8ByteReader.java')
 if ($LASTEXITCODE -ne 0) { throw 'Kahlua test runner compilation failed.' }
-Push-Location $GameRoot
+$output = (Resolve-Path -LiteralPath $output).Path
+Copy-Item -LiteralPath (Join-Path $GameRoot 'stdlib.lua') -Destination $output
+Push-Location $output
 try {
     & (Join-Path $JdkRoot 'bin\java.exe') -cp ($output + ';' + $gameJar) LuaBetaTest `
         (Join-Path $repoRoot 'trainer\lua\pienz_beta') `

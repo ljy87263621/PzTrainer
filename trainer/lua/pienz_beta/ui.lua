@@ -4,7 +4,9 @@ local phases={IDLE="待命",QUEUED="排队中",RUNNING="执行中",WAITING="等�
     SUBMITTED_UNCONFIRMED="已提交，服务器结果未确认",PARTIAL="部分完成",CANCELLED="已取消",
     FAILED="失败",TIMED_OUT="超时"}
 local errors={[-1]="已有 Lua 任务运行",[-2]="会话已变化，请刷新",[-3]="选择或参数无效",[-4]="目标或权限不可用"}
-local reasons={SESSION_CHANGED="会话已变化",SESSION_NOT_READY="角色或世界未就绪",NO_PERMISSION="权限不足",
+local panelFeatures={containers="containers_clear",maintenance="needs",inventory="transfers",weight="capacity"}
+local reasons={CAPACITY_API_UNAVAILABLE="容器容量接口未就绪",CAPABILITY_API_UNAVAILABLE="游戏权限接口未就绪",
+    SOLO_REQUIRED="此操作仅限单人游戏",SESSION_CHANGED="会话已变化",SESSION_NOT_READY="角色或世界未就绪",NO_PERMISSION="权限不足",
     USER_CANCELLED="用户取消",UNLOADED="扩展已卸载",CLOCK_CHANGED="系统时间回拨，已停止",
     EXECUTION_LIMIT="超过执行时间上限",TARGET_LOST="目标已失效",NO_TARGET="没有可用目标",
     LEFT_AREA="已离开操作楼层或范围",OPERATION_FAILED="调用异常，请查看详情",
@@ -26,7 +28,15 @@ function M.new(app)
         self:drawRect(0,0,self.width,self.height,0.97,0.035,0.052,0.078)
         self:drawRectBorder(0,0,self.width,self.height,1,0.18,0.38,0.58)
         self:drawText(self.title,16,12,0.92,0.96,1,1,UIFont.Medium)
-        self:text("通过原版接口执行；联机结果以服务器为准",42)
+        local session=app.host:session()
+        local hint
+        if not session.ready then hint="角色、世界或会话权限未就绪"
+        elseif session.mode=="client" then hint="当前会话只读，联机操作需本机主持或管理员权限"
+        elseif self.kind~="observations" then
+            local allowed,reason=app.host:permission(panelFeatures[self.kind] or self.kind)
+            if not allowed then hint=reasons[reason] or "当前角色缺少所需权限" end
+        end
+        self:text(hint or "通过原版接口执行，联机结果以服务器为准",42)
         local idle=not app.engine.closed and not app.engine:busy();local epoch=app.engine.epoch
         if self.kind=="fluids" then
             self:button("刷新容器",16,70,130,idle,function()
@@ -90,7 +100,7 @@ function M.new(app)
             self:button("半径 -",16,185,105,idle and self.radius>1,function() self.radius=self.radius-1;self.armed=false end)
             self:drawText(tostring(self.radius).." 格",155,191,0.82,0.86,0.92,1,UIFont.Small)
             self:button("半径 +",260,185,105,idle and self.radius<15,function() self.radius=self.radius+1;self.armed=false end)
-            self:button(self.armed and "已确认本次破坏性操作" or "确认清空风险",16,235,350,idle,function() self.armed=not self.armed end)
+            self:button(self.armed and "已确认本次破坏性操作" or "确认清空风险",16,235,350,idle and app.host:permission("containers_clear"),function() self.armed=not self.armed end)
             local function run(reroll)
                 local armed=self.armed;self.armed=false
                 self:report(app.containers:submit(reroll,self.radius,epoch,armed))
@@ -106,12 +116,6 @@ function M.new(app)
         if s.irreversible then self:text("已提交的修改无法通过取消回滚",525,1,0.71,0.34) end
         self:button("取消当前任务",16,550,170,s.canCancel,function() app.engine:cancel(s.id,s.epoch) end)
         self:text(self.message or self.notice or (s.detail~="" and s.detail) or "权限或目标不可用时，操作按钮会禁用",590)
-        local session=app.host:session()
-        local hint=not session.ready and "角色或世界未就绪" or (session.online and
-            (self.kind=="vehicle" and "联机：维修/补油需 UseMechanicsCheat；启动需驾驶位" or
-            (self.kind=="containers" and "联机：清空需 EditItem；重刷另需 UseLootZed" or
-            (self.kind=="fluids" and "联机：补液需 EditItem 权限" or "联机：受原版权限、动作条件与服务器状态约束"))) or "")
-        self:text(hint,610)
         self:button("切换面板",self.width-124,8,108,true,function() ui:nextPanel() end)
         self:button("关闭",self.width-188,8,56,true,function() ui.requested[self.kind]=false;ui.active=nil;self.armed=false end)
     end

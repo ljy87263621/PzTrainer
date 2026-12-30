@@ -15,7 +15,6 @@ public final class ContainerCapacitiesSessionTest {
     }
     private static void check(boolean v,String m) {if(!v)throw new AssertionError(m);checks++;}
     public static void main(String[] args) throws Exception {
-        zombie.core.random.RandStandard.INSTANCE.init();
         IsoWorld world=(IsoWorld)allocate(IsoWorld.class);world.currentCell=(IsoCell)allocate(IsoCell.class);IsoWorld.instance=world;
         LuaManager.env=J2SEPlatform.getInstance().newTable();
         IsoPlayer p=(IsoPlayer)allocate(IsoPlayer.class);p.setHealth(100);p.setInventory(new ItemContainer());
@@ -43,6 +42,13 @@ public final class ContainerCapacitiesSessionTest {
         check(ContainerCapacities.effectiveCapacity(30,bag)==30,"collected owner revokes");
         t=ContainerCapacities.open(p,owner);ContainerCapacities.configure(t,bag,2,100);ContainerCapacities.close(t);
         check(ContainerCapacities.effectiveCapacity(30,bag)==30,"close restores getter");
+        t=ContainerCapacities.open(p,owner);ContainerCapacities.configure(t,bag,2,100);
+        zombie.network.GameClient.client=true;
+        check(ContainerCapacities.effectiveCapacity(30,bag)==30,"online transition revokes lease");
+        try {ContainerCapacities.open(p,owner);throw new AssertionError("client lease accepted");}
+        catch(IllegalStateException expected){checks++;}
+        zombie.network.GameClient.client=false;
+        check(ContainerCapacities.effectiveCapacity(30,bag)==30,"revoked lease stays closed");
         System.out.println("Container capacity lifecycle checks: "+checks);
     }
 }

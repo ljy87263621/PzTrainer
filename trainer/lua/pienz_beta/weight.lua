@@ -13,7 +13,7 @@ function M.new(host,engine)
     function m:refresh()
         self:disable('SELECTION_REFRESHED');engine:observe()
         self.generation=self.generation+1;self.targets={};self.records={}
-        if self.closed or not engine.session.ready then return end
+        if self.closed or not engine.session.ready or engine.session.online then return end
         local _,containers=host:inventorySnapshot()
         assert(#containers<=256,'CONTAINER_SCAN_LIMIT')
         for _,r in ipairs(containers) do if host:capacityValid(r) then
@@ -27,7 +27,7 @@ function M.new(host,engine)
     function m:enable(token,epoch,factor,maximum)
         engine:observe();self:disable()
         local r=self.records[token]
-        if self.closed or not r or epoch~=engine.epoch or r.epoch~=epoch or not engine.session.ready or
+        if self.closed or engine.session.online or not r or epoch~=engine.epoch or r.epoch~=epoch or not engine.session.ready or
             not parameters(factor,maximum) or not host:permission('capacity') or not host:capacityValid(r.record) then
             self.reason='INVALID_CAPACITY_SELECTION';return false
         end
@@ -41,7 +41,7 @@ function M.new(host,engine)
         engine:observe()
         if not self.enabled then return false end
         local r=self.target
-        if self.closed or not engine.session.ready or r.epoch~=engine.epoch or not host:permission('capacity') or not host:capacityValid(r.record) then
+        if self.closed or not engine.session.ready or engine.session.online or r.epoch~=engine.epoch or not host:permission('capacity') or not host:capacityValid(r.record) then
             self:disable('CAPACITY_TARGET_OR_SESSION_CHANGED');return false
         end
         local ok,result=pcall(host.capacitySet,host,self.ticket,r.record,self.factor,self.maximum)

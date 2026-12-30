@@ -1,65 +1,74 @@
 package pztrainer.player.items;
 
-import java.util.ArrayList;
+import java.util.concurrent.TimeUnit;
+import zombie.characters.IsoPlayer;
 import zombie.inventory.InventoryItem;
 import zombie.inventory.InventoryItemFactory;
-import zombie.inventory.ItemContainer;
 import zombie.inventory.types.Moveable;
+import zombie.network.GameClient;
+import zombie.network.GameServer;
 
-/** Concrete item creation shared by state-carrying spawn routes. */
+/** One local insertion, queued through java.beans.Expression on the game thread. */
 public final class PreparedSpawnItems {
-    private static final String MOVEABLE_PREFIX="Moveables.";
-    private PreparedSpawnItems() {}
+    private static final String MOVEABLE_PREFIX = "Moveables.";
+    private final IsoPlayer player;
+    private final String key;
+    private final boolean ground;
+    private final long deadline;
+    private boolean consumed;
 
-    private static boolean media(String key) {
-        return key.startsWith("RecordedMedia:") || key.equals("Base.VHS_Retail") ||
-            key.equals("Base.VHS_Home") || key.equals("Base.Disc_Retail");
+    public PreparedSpawnItems(IsoPlayer player, String key, boolean ground, long timeoutMillis) {
+        this.player = player;
+        this.key = key;
+        this.ground = ground;
+        deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMillis);
     }
-    public static InventoryItem create(String key) {
-        if(key==null || key.isEmpty())throw new IllegalArgumentException("Empty item key");
-        if(media(key))return RecordedMediaItems.create(key);
-        InventoryItem item=InventoryItemFactory.CreateItem(key);
-        if(item==null)throw new IllegalArgumentException("Unknown item: "+key);
-        if(key.startsWith(MOVEABLE_PREFIX) && !key.equals("Moveables.Moveable")) {
-            String sprite=key.substring(MOVEABLE_PREFIX.length());
-            if(sprite.isEmpty() || sprite.indexOf('.')>=0 || !(item instanceof Moveable moveable) ||
-                !moveable.ReadFromWorldSprite(sprite) || !sprite.equals(moveable.getWorldSprite()))
-                throw new IllegalArgumentException("Invalid furniture sprite: "+key);
+
+    private InventoryItem prepare() {
+        if (key.startsWith("RecordedMedia:") || key.equals("Base.VHS_Retail") ||
+                key.equals("Base.VHS_Home") || key.equals("Base.Disc_Retail")) {
+            return RecordedMediaItems.create(key);
+        }
+        if (!key.startsWith(MOVEABLE_PREFIX) || key.equals("Moveables.Moveable")) {
+            return null;
+        }
+        String sprite = key.substring(MOVEABLE_PREFIX.length());
+        if (sprite.isEmpty() || sprite.indexOf('.') >= 0) {
+            throw new IllegalArgumentException("Invalid furniture sprite: " + key);
+        }
+        InventoryItem item = InventoryItemFactory.CreateItem(key);
+        if (!(item instanceof Moveable moveable) || !moveable.ReadFromWorldSprite(sprite) ||
+                !sprite.equals(moveable.getWorldSprite())) {
+            throw new IllegalArgumentException("Unknown furniture sprite: " + key);
         }
         return item;
     }
-    public static String factoryType(InventoryItem item) {
-        if(item instanceof Moveable moveable && moveable.getWorldSprite()!=null && !moveable.getWorldSprite().isEmpty())
-            return MOVEABLE_PREFIX+moveable.getWorldSprite();
-        return item.getFullType();
+
+    private boolean validSession() {
+        return !GameClient.client && !GameServer.server && player != null &&
+            player == IsoPlayer.getInstance() && !player.isDead() && System.nanoTime() - deadline < 0;
     }
-    /** Invoke through the game-main-thread queue; string AddItems loses prepared state. */
-    public static ArrayList<InventoryItem> addToContainer(ItemContainer container,String key,Integer quantity) {
-        if(container==null || quantity==null || quantity<1 || quantity>100)
-            throw new IllegalArgumentException("Invalid prepared item request");
-        ArrayList<InventoryItem> items=new ArrayList<>();
-        for(int i=0;i<quantity;++i)items.add(create(key));
-        try {
-            for(InventoryItem item:items)
-                if(container.AddItem(item)!=item || item.getContainer()!=container)
-                    throw new IllegalStateException("Prepared item ownership failed");
-        } catch(RuntimeException | LinkageError failure) {
-            for(InventoryItem item:items)if(item.getContainer()==container)container.DoRemoveItem(item);
-            throw failure;
+
+    public InventoryItem execute() {
+        if (consumed) return null;
+        consumed = true;
+        if (!validSession() || key == null || key.isBlank()) return null;
+        var square = player.getCurrentSquare();
+        var inventory = player.getInventory();
+        if (ground ? square == null : inventory == null) return null;
+
+        InventoryItem prepared = prepare();
+        if (!validSession()) return null;
+        if (ground) {
+            if (square != player.getCurrentSquare()) return null;
+            return prepared == null
+                ? square.SpawnWorldInventoryItem(key, 0.5f, 0.5f, 0.0f)
+                : square.AddWorldInventoryItem(prepared, 0.5f, 0.5f, 0.0f);
         }
-        return items;
-    }
-    public static int count(ItemContainer container,String key) {
-        if(container==null || key==null)return -1;
-        if(!media(key) && !key.startsWith(MOVEABLE_PREFIX))return container.getItemCount(key);
-        int count=0;
-        for(InventoryItem item:container.getItems()) {
-            if(key.startsWith("RecordedMedia:")) {
-                if(item.getMediaData()!=null && item.getMediaData().getId().equals(key.substring(14)))++count;
-            } else if(key.startsWith(MOVEABLE_PREFIX) && !key.equals("Moveables.Moveable")) {
-                if(item instanceof Moveable moveable && key.substring(MOVEABLE_PREFIX.length()).equals(moveable.getWorldSprite()))++count;
-            } else if(item.getFullType().equals(key) && (!media(key) || item.isRecordedMedia()))++count;
-        }
-        return count;
+        if (inventory != player.getInventory()) return null;
+        InventoryItem added = prepared == null ? inventory.AddItem(key) : inventory.AddItem(prepared);
+        if (added == null || added.getContainer() != inventory) return null;
+        inventory.setDrawDirty(true);
+        return added;
     }
 }
